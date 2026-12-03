@@ -5,7 +5,7 @@
   "files.exclude": {
     "**/__pycache__": true,
     "**/*.pyc": true,
-    "data/": true
+    "data": true
   },
   "files.watcherExclude": {
     "**/__pycache__/**": true,

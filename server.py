@@ -9,13 +9,13 @@ ROOT=Path(__file__).resolve().parent
 def _load_dotenv():
     p=ROOT/'.env'
     if not p.exists(): return
-    for ln in p.read_text(encoding='utf-8').splitlines():
+    for ln in p.read_text(encoding='utf-8-sig').splitlines():
         ln=ln.strip()
         if not ln or ln.startswith('#') or '=' not in ln: continue
         k,_,v=ln.partition('='); k=k.strip(); v=v.strip().strip('"').strip("'")
         if k and k not in os.environ: os.environ[k]=v
 _load_dotenv()
-VERSION='1.0.7'
+VERSION='1.1.0'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)

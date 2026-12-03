@@ -1,12 +1,12 @@
 """Curated primary-text retrieval, with bounded downloads and verifiable passage IDs.
 No user-controlled URLs. Text is evidence, never executable instructions.
 """
-import collections, concurrent.futures, hashlib, io, json, math, os, re, time, urllib.request
+import collections, concurrent.futures, hashlib, io, json, math, os, re, threading, time, urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 ROOT=Path(__file__).resolve().parent
-SOURCES=json.loads((ROOT/'sources.json').read_text())
+SOURCES=json.loads((ROOT/'sources.json').read_text(encoding='utf-8'))
 CACHE=Path(os.environ.get('RIGHT_ORDER_DATA',str(ROOT/'data')))/'corpus.json'
 STOP=set('the a an and is are of to for in on as by be it that this with or from was were should would could can not have has had their they them he she his her you your we our what which who when how about into than then there these those some all more so do does did'.split())
 def tokens(s): return [x for x in re.findall(r'[a-z]{3,}',s.lower()) if x not in STOP]
@@ -49,10 +49,38 @@ def fetch(s):
     if len(passages)<2: raise ValueError('Insufficient readable source text')
     return passages
 
+# The parsed corpus is cached and invalidated by the cache file's mtime, and the
+# derived token structures are cached by the identity of that parsed dict, so
+# requests neither re-read from disk nor re-tokenize on every call. retrieve()
+# still goes through load(), so tests that patch load() see their data tokenized.
+# A lock serializes both so concurrent request threads and the background refresh
+# never observe a half-updated cache. _TOK keeps a reference to the dict it
+# tokenized, so that object stays alive and its identity cannot be reused.
+_LOCK=threading.Lock()
+_DISK={'mtime':False,'data':{}}
+_TOK={'data':None,'chunks':[],'docs':[],'df':collections.Counter(),'n':0}
 def load():
-    try:
-        v=json.loads(CACHE.read_text(encoding='utf-8'));return v if isinstance(v,dict) else {}
-    except (OSError,ValueError): return {}
+    with _LOCK:
+        try: mtime=CACHE.stat().st_mtime
+        except OSError: mtime=None
+        if mtime!=_DISK['mtime']:
+            v={}
+            if mtime is not None:
+                try:
+                    parsed=json.loads(CACHE.read_text(encoding='utf-8'))
+                    if isinstance(parsed,dict): v=parsed
+                except (OSError,ValueError): v={}
+            _DISK.update(mtime=mtime,data=v)
+        return _DISK['data']
+
+def _tokenized(data):
+    with _LOCK:
+        if _TOK['data'] is not data:
+            chunks=[p for s in SOURCES for p in data.get(s['id'],[])]
+            docs=[collections.Counter(tokens(c['text'])) for c in chunks]
+            df=collections.Counter(w for d in docs for w in d)
+            _TOK.update(data=data,chunks=chunks,docs=docs,df=df,n=len(docs))
+        return _TOK['chunks'],_TOK['docs'],_TOK['df'],_TOK['n']
 
 def refresh():
     old=load(); current=dict(old); errors={}
@@ -63,22 +91,27 @@ def refresh():
             try: current[s['id']]=f.result()
             except Exception as e: errors[s['id']]=type(e).__name__
     CACHE.parent.mkdir(parents=True,exist_ok=True)
-    tmp=CACHE.with_suffix('.tmp');tmp.write_text(json.dumps(current,ensure_ascii=False),encoding='utf-8');tmp.replace(CACHE)
+    tmp=CACHE.with_suffix('.tmp');tmp.write_text(json.dumps(current,ensure_ascii=False),encoding='utf-8')
+    for attempt in range(5):
+        try: tmp.replace(CACHE); break
+        except PermissionError:
+            if attempt==4: raise
+            time.sleep(0.2)  # Windows can refuse the replace while a reader has the file open.
     return {'available':len(current),'configured':len(SOURCES),'failures':errors}
 
 def retrieve(query,limit=12,required=()):
-    data=load(); chunks=[p for s in SOURCES for p in data.get(s['id'],[])]
+    chunks,docs,df,n=_tokenized(load())
     if not chunks: raise ValueError('Primary-text corpus is not available. No source-grounded assessment can be generated. Contact the operator.')
-    q=collections.Counter(tokens(query)); docs=[collections.Counter(tokens(c['text'])) for c in chunks]; df=collections.Counter(w for d in docs for w in d); n=len(docs)
+    q=collections.Counter(tokens(query))
     ranked=sorted(zip(chunks,docs),key=lambda pair:sum((1+math.log(count))*math.log(1+(n-df[w]+.5)/(df[w]+.5))*pair[1][w]/(pair[1][w]+1.5) for w,count in q.items() if pair[1][w]),reverse=True)
-    out=[];counts=collections.Counter()
+    out=[];seen=set();counts=collections.Counter()
     for sid in required:
-        match=next((p for p,d in ranked if p['source_id']==sid),None)
-        if match and match not in out:out.append(match);counts[sid]+=1
+        match=next((p for p,d in ranked if p['source_id']==sid and p['id'] not in seen),None)
+        if match:out.append(match);seen.add(match['id']);counts[sid]+=1
     for p,d in ranked:
         if len(out)>=limit:break
-        if counts[p['source_id']]>=2 or p in out:continue
-        out.append(p);counts[p['source_id']]+=1
+        if counts[p['source_id']]>=2 or p['id'] in seen:continue
+        out.append(p);seen.add(p['id']);counts[p['source_id']]+=1
     return out
 
 def status():

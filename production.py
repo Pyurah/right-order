@@ -46,8 +46,9 @@ def application(env,start):
         if not isinstance(d,dict):raise ValueError('Expected JSON object.')
         # Proxy MUST overwrite X-Real-IP. Use one deployment instance with a shared persistent data volume.
         ip=env.get('HTTP_X_REAL_IP') or env.get('REMOTE_ADDR','unknown') if os.environ.get('RIGHT_ORDER_TRUST_PROXY')=='1' else env.get('REMOTE_ADDR','unknown')
-        cost=2 if path=='/api/assessment' else int(d.get('mode','guided')=='guided')
-        if not reserve(ip,max(1,cost)):return reply('429 Too Many Requests',{'error':'Daily usage limit reached. Try again tomorrow.'})
+        # Every POST reserves at least one unit — independent-mode navigation included — to limit abuse of the public endpoint. The assessment (two AI calls) costs two.
+        cost=2 if path=='/api/assessment' else 1
+        if not reserve(ip,cost):return reply('429 Too Many Requests',{'error':'Daily usage limit reached. Try again tomorrow.'})
         return reply('200 OK',server.process(path,d))
     except (ValueError,TypeError,KeyError) as e:return reply('400 Bad Request',{'error':str(e) if isinstance(e,ValueError) else 'Invalid response or request.'})
     except Exception:return reply('500 Internal Server Error',{'error':'Unexpected server error. No assessment was saved.'})

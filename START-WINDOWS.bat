@@ -26,13 +26,16 @@ exit /b 1
 
 :have_python
 
-:: Pull latest code if git is available
+:: Pull latest code if git is available and this is a working tree
 where git >nul 2>nul
 if not errorlevel 1 (
-  echo Checking for updates...
-  git pull --ff-only --quiet 2>nul
-  if errorlevel 1 (
-    echo Could not update automatically. Visit https://github.com/Pyurah/right-order
+  git rev-parse --is-inside-work-tree >nul 2>nul
+  if not errorlevel 1 (
+    echo Checking for updates...
+    git pull --ff-only --quiet 2>nul
+    if errorlevel 1 (
+      echo Could not update automatically. Visit https://github.com/Pyurah/right-order
+    )
   )
 )
 

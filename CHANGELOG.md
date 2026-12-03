@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.1.0] - 2026-12-03
+
+### Added
+- Cancel button and a 30-minute dead-socket timeout on every AI request
+  (`app.js`). A hung or slow provider no longer traps the UI with no escape;
+  the user can cancel and keep their answers. The timeout is deliberately long
+  (beyond a worst-case two-call assessment at the max 600s provider timeout) so
+  it never aborts legitimate slow local-model work — the Cancel button handles
+  user-initiated stops.
+
+### Changed
+- Progress indicator no longer floods screen readers: the elapsed-seconds counter
+  is `aria-hidden` and updated in place, and the stage message is rewritten only
+  when it actually changes, so the `aria-live` region announces each stage once
+  instead of every second (`app.js`).
+- `corpus.py`: the parsed corpus is now cached and invalidated by the cache
+  file's mtime, and the tokenized BM25 structures are cached by the parsed dict's
+  identity. Requests no longer re-read from disk or re-tokenize the whole corpus
+  on every call. A lock serializes reloads against the background refresh.
+  `retrieve()` still routes through `load()`, preserving the public contract.
+- `production.py`: simplified the quota cost to `2 if assessment else 1` with a
+  comment documenting that every POST (independent-mode navigation included)
+  intentionally reserves at least one unit to limit abuse. Removes the misleading
+  dead `int(mode=='guided')` branch that `max(1, …)` already overrode.
+
+### Fixed
+- `server.py`: `.env` is now read with `encoding='utf-8-sig'`. A BOM-prefixed
+  `.env` (common when saved by Notepad or PowerShell on Windows) previously left
+  a BOM on the first variable name, silently dropping it — e.g. `OPENAI_API_KEY`
+  would never be seen and the app ran in offline mode with no obvious cause.
+- `corpus.py`: `sources.json` is now read with `encoding='utf-8'` (the one JSON
+  read missed by the earlier encoding fixes); it would mojibake or crash on a
+  non-ASCII source title under the Windows cp1252 locale.
+- `corpus.py`: the atomic cache swap retries on Windows `PermissionError` (a
+  reader holding the file open can otherwise make `replace()` fail and discard a
+  freshly downloaded corpus).
+- `START-WINDOWS.bat`: the git auto-update now checks it is inside a work tree
+  first (matching `start.sh`), so ZIP-download users without a `.git` folder no
+  longer see a misleading "Could not update" message.
+- `.vscode/settings.json`: `files.exclude` glob corrected from `data/` to `data`
+  so the folder is actually hidden.
+
 ## [1.0.7] - 2026-12-03
 
 ### Fixed
