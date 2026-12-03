@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.6] - 2026-12-03
+
+### Fixed
+- **Critical:** `static/app.js` failed to parse, leaving every page stuck on
+  "Loading the reasoning tool…". The v1.0.3 edit that added the update-check
+  functions accidentally deleted the `function about(){` declaration, leaving an
+  orphaned `show('about', …)` statement with an unmatched `}`. Restored the
+  declaration. (The break went unnoticed in v1.0.4/v1.0.5 because the browser was
+  not reloaded between those releases.)
+- `server.py`: `VERSION` constant was left at `1.0.3` through the 1.0.4 and 1.0.5
+  releases; bumped to match the tag. The in-app update banner was therefore firing
+  against itself.
+
+### Added
+- `test_static.py`: front-end asset guard that runs `node --check` on `app.js`
+  (skips cleanly when Node is absent), verifies required static files exist, and
+  confirms `index.html` references the JS/CSS. Wired into the VS Code *Run Tests*
+  config and *Run All Tests* task. Test count: 33 → 36.
+
 ## [1.0.5] - 2026-12-03
 
 ### Fixed
