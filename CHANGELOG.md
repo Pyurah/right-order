@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.4.1] - 2026-12-03
+
+### Fixed
+- **Completing the questions stage could fail with "Follow-up must contain 10–500
+  characters."** The AI-generated guided questions and follow-up were capped at 500
+  characters, but a verbose/reasoning model routinely produces a ~450–550-character
+  Socratic question, so the stage failed intermittently. Raised the ceiling for both
+  AI-generated questions and the follow-up to 800 characters (`server.py`). User-entered
+  fields are unchanged.
+- Streaming reader (`providers.stream_content`) now decodes the byte stream with an
+  incremental UTF-8 decoder instead of per-line `errors='replace'`, so a multi-byte
+  character split across read boundaries is reassembled rather than mangled. It also
+  terminates the stream on a `finish_reason` (not only on `data: [DONE]`), so a server
+  that omits the terminator can no longer leave the read blocking until the idle timeout.
+
+### Notes
+- A separate replacement-character (`�`) artifact observed with llama.cpp **speculative
+  decoding** originates in the model server (a split multi-byte token), not the client, and
+  is unaffected by the decoder change. If quoted source characters matter for anchor
+  verification, disable speculative decoding on the model server. Tests 52 → 53.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added

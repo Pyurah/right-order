@@ -1,5 +1,5 @@
 """Server-selected AI transport. No credentials or endpoints come from visitors."""
-import json, os, urllib.request, urllib.error
+import codecs, json, os, urllib.request, urllib.error
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -154,38 +154,53 @@ def stream_content(provider, payload):
     total = 0
     done = False
     finish = None
+    # Decode the byte stream with an incremental decoder so a multi-byte UTF-8 character
+    # split across read boundaries is reassembled rather than turned into replacement chars.
+    decoder = codecs.getincrementaldecoder('utf-8')('replace')
+    buffer = ''
+
+    def handle(line):
+        nonlocal done, finish
+        line = line.strip()
+        if not line:
+            return
+        if provider.kind == 'ollama':
+            obj = json.loads(line)
+            chunks.append((obj.get('message') or {}).get('content', ''))
+            if obj.get('done'):
+                finish = obj.get('done_reason')
+                done = True
+        else:  # openai-compatible SSE
+            if line.startswith(':') or not line.startswith('data:'):
+                return
+            data = line[5:].strip()
+            if data == '[DONE]':
+                done = True
+                return
+            choice = (json.loads(data).get('choices') or [{}])[0]
+            delta = choice.get('delta') or {}
+            if delta.get('refusal'):
+                raise ValueError('AI declined the request. No result was accepted.')
+            chunks.append(delta.get('content') or '')
+            if choice.get('finish_reason'):  # a finish_reason ends the stream even if [DONE] never arrives
+                finish = choice['finish_reason']
+                done = True
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=provider.timeout) as response:
-            for raw in response:
+            while not done:
+                raw = response.readline()  # bounded by the socket (idle) timeout; b'' at EOF
+                if not raw:
+                    break
                 total += len(raw)
                 if total > 4 * 1024 * 1024:
                     raise ValueError('AI response exceeded the size limit.')
-                line = raw.decode('utf-8', 'replace').strip()
-                if not line:
-                    continue
-                if provider.kind == 'ollama':
-                    obj = json.loads(line)
-                    msg = obj.get('message') or {}
-                    chunks.append(msg.get('content', ''))
-                    if obj.get('done'):
-                        done = True
-                        finish = obj.get('done_reason')
-                        break
-                else:  # openai-compatible SSE
-                    if line.startswith(':') or not line.startswith('data:'):
-                        continue
-                    data = line[5:].strip()
-                    if data == '[DONE]':
-                        done = True
-                        break
-                    obj = json.loads(data)
-                    choice = (obj.get('choices') or [{}])[0]
-                    delta = choice.get('delta') or {}
-                    if delta.get('refusal'):
-                        raise ValueError('AI declined the request. No result was accepted.')
-                    chunks.append(delta.get('content') or '')
-                    if choice.get('finish_reason'):
-                        finish = choice['finish_reason']
+                buffer += decoder.decode(raw)
+                while '\n' in buffer and not done:
+                    line, buffer = buffer.split('\n', 1)
+                    handle(line)
+            buffer += decoder.decode(b'', True)
+            if not done and buffer:
+                handle(buffer)
     except urllib.error.HTTPError as e:
         raise ValueError(f'AI provider returned HTTP {e.code}. Check the configured model, endpoint, credentials, structured-output support and quota.') from None
     except (urllib.error.URLError, TimeoutError, OSError):

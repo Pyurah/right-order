@@ -64,6 +64,11 @@ class ProviderTests(unittest.TestCase):
         for kind in ('openai-compatible','ollama'):
             with self.subTest(kind=kind),streamed(stream_bytes(kind)):
                 self.assertEqual(self.call(self.config(kind)),VALUE)
+    def test_streaming_preserves_multibyte(self):
+        val={'question':'Is the end—the good pursued—ordered rightly toward a flourishing life?'}
+        for kind in ('openai-compatible','ollama'):
+            with self.subTest(kind=kind),streamed(stream_bytes(kind,val)):
+                self.assertEqual(self.call(self.config(kind)),val)  # em dashes survive the stream reader
     def test_streaming_truncation_and_refusal(self):
         for kind in ('openai-compatible','ollama'):
             with self.subTest(kind=kind,case='length'),streamed(stream_bytes(kind,finish='length')):

@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.0'
+VERSION='1.4.1'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -141,7 +141,7 @@ def process(path,d):
             result=ai(Q_SCHEMA,'questions','Return exactly five short neutral Socratic questions, corresponding in order to facts, ends/goods, affected people and justice/duties, chosen means and alternatives, and strongest objection or missing fact. Tailor to this case, without answering it, without assuming an inversion or supplying moral conclusions. Ask only questions.',case)
             qs=result.get('questions',[])
             if len(qs)!=5: raise ValueError('AI did not return five questions. Retry.')
-            qs=[clean(q,'Question',10,500) for q in qs]
+            qs=[clean(q,'Question',10,800) for q in qs]
         return {'questions':qs,'token':sign({'time':time.time(),'case':digest(case),'questions':qs})}
     if path=='/api/followup':
         case=case_data(d); t=verify(d.get('token',''))
@@ -150,7 +150,7 @@ def process(path,d):
         if case['mode']=='guided':
             f=ai(FOLLOW_SCHEMA,'followup','Ask exactly one neutral, non-leading Socratic follow-up question about the most material gap or strongest plausible counterexample in these answers. If there is no material gap, ask what evidence would falsify their reasoning. Do not answer the case.',{'case':case,'questions':t['questions'],'answers':a})['question']
         else: f='What is the strongest reason a thoughtful critic might reject your conclusion, and how would you respond?'
-        f=clean(f,'Follow-up',10,500)
+        f=clean(f,'Follow-up',10,800)
         return {'question':f,'token':sign({'time':time.time(),'case':digest(case),'questions':t['questions'],'answer_hash':digest(a),'followup':f})}
     if path=='/api/assessment':
         case=case_data(d); t=verify(d.get('token',''))
