@@ -115,6 +115,20 @@ class ProviderTests(unittest.TestCase):
         self.assertTrue(providers.load_provider(env).model=='primary-model')  # prefix does not affect the primary
     def test_reviewer_incomplete_raises(self):
         with self.assertRaises(ValueError):providers.load_reviewer({'REVIEW_AI_PROVIDER':'openai'})  # set but no key/model
+    def test_max_output_budget(self):
+        p=providers.load_provider({'AI_PROVIDER':'ollama','OLLAMA_MODEL':'m','AI_MAX_OUTPUT_TOKENS':'24000'})
+        self.assertEqual(p.max_output,24000)
+        self.assertEqual(providers.load_provider({'AI_PROVIDER':'ollama','OLLAMA_MODEL':'m'}).max_output,16000)  # default
+        for bad in ('1000','60001'):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):providers.load_provider({'AI_PROVIDER':'ollama','OLLAMA_MODEL':'m','AI_MAX_OUTPUT_TOKENS':bad})
+    def test_assessment_budget_applied(self):
+        p=providers.load_provider({'AI_PROVIDER':'openai-compatible','COMPATIBLE_BASE_URL':'https://x.org/v1','COMPATIBLE_MODEL':'m','AI_MAX_OUTPUT_TOKENS':'20000','AI_STREAM':'0'})
+        with patch.object(providers,'post_json',return_value=response('openai-compatible')) as post:
+            providers.generate(p,SCHEMA,'assessment','sys',{'case':'x'})
+            self.assertEqual(post.call_args.args[1]['max_tokens'],20000)        # assessment uses the budget
+        with patch.object(providers,'post_json',return_value=response('openai-compatible')) as post:
+            providers.generate(p,SCHEMA,'followup','sys',{'case':'x'})
+            self.assertEqual(post.call_args.args[1]['max_tokens'],2200)         # questions/followup stay small
     def test_no_silent_fallback(self):
         with patch.object(providers,'post_json',side_effect=ValueError('network failed')) as post:
             with self.assertRaisesRegex(ValueError,'network failed'):self.call(self.config('ollama',AI_STREAM='0'))

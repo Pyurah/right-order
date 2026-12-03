@@ -16,6 +16,7 @@ class Provider:
     timeout: int = 110
     context: int = 65536
     stream: bool = True
+    max_output: int = 16000
 
     @property
     def ready(self):
@@ -38,8 +39,14 @@ def load_provider(env=None, prefix=''):
     # When streaming, AI_TIMEOUT_SECONDS is an inactivity timeout (max silence between chunks),
     # not a total deadline, so a slow local model never times out while it is still producing.
     stream = g('AI_STREAM', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+    # Output-token budget for the assessment/review calls. Must be large enough for a reasoning
+    # model's hidden thinking PLUS the structured JSON, or the response truncates (finish_reason
+    # 'length') and is rejected. Lowering the model's reasoning effort is the cheaper remedy.
+    max_output = int(g('AI_MAX_OUTPUT_TOKENS', '16000'))
+    if not 2000 <= max_output <= 60000:
+        raise ValueError('AI_MAX_OUTPUT_TOKENS must be between 2000 and 60000.')
     if kind == 'openai':
-        return Provider(kind, g('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', g('OPENAI_API_KEY', '').strip(), timeout=timeout, stream=False)
+        return Provider(kind, g('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', g('OPENAI_API_KEY', '').strip(), timeout=timeout, stream=False, max_output=max_output)
     if kind == 'openai-compatible':
         base = g('COMPATIBLE_BASE_URL', '').strip().rstrip('/')
         model = g('COMPATIBLE_MODEL', '').strip()
@@ -63,7 +70,7 @@ def load_provider(env=None, prefix=''):
     context = int(g('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
     if context < 4096 or context > 262144:
         raise ValueError('OLLAMA_NUM_CTX must be between 4096 and 262144.')
-    return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context, stream)
+    return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context, stream, max_output)
 
 
 def load_reviewer(env=None):
@@ -220,7 +227,7 @@ def stream_content(provider, payload):
 def generate(provider, schema, name, instructions, data):
     if not provider.ready:
         raise ValueError('Live AI is not configured. Ask the operator to configure a backend. The worked example remains available.')
-    budget = 10000 if name in ('assessment', 'review') else 2200
+    budget = provider.max_output if name in ('assessment', 'review') else 2200
     user = json.dumps(data, ensure_ascii=False)
     if provider.kind == 'openai':
         payload = {'model': provider.model, 'store': False, 'instructions': instructions, 'input': user, 'text': {'format': {'type': 'json_schema', 'name': name, 'strict': True, 'schema': schema}}, 'max_output_tokens': budget}

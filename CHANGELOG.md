@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.3] - 2026-12-03
+
+### Changed
+- The assessment/review output-token budget is now configurable via `AI_MAX_OUTPUT_TOKENS`
+  (default raised 10000 → 16000; range 2000–60000), stored per provider so a `REVIEW_`-prefixed
+  reviewer can set its own. A reasoning model spends part of the budget on hidden thinking before
+  the structured JSON; at 10000 that could truncate (`finish_reason: length`) and the response
+  was correctly rejected with "AI declined or did not complete its response." The larger default
+  plus the knob give room to finish. Questions/follow-up keep their small 2200 budget.
+
+### Notes
+- The cheaper and faster remedy for truncation is lowering the model's **reasoning effort** on the
+  model server (fewer thinking tokens means the assessment fits a smaller budget and every call is
+  faster). Raising `AI_MAX_OUTPUT_TOKENS` lets a high-effort model finish but can make generations
+  longer. Documented in `.env.example`. 55 tests pass (adds budget-config tests).
+
 ## [1.4.2] - 2026-12-03
 
 ### Changed
