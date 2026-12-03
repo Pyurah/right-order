@@ -47,6 +47,8 @@ The base URL includes the provider's API prefix (often `/v1`), not `/chat/comple
 
 Responses are streamed by default (`AI_STREAM=1`), with the content accumulated and validated exactly as a non-streamed response. With streaming, `AI_TIMEOUT_SECONDS` is an inactivity timeout (maximum silence between chunks), so a slow local model does not trip the timeout while it is still producing output; a stalled connection is still caught after that interval. Set `AI_STREAM=0` to send a single non-streaming request governed by one total deadline, for a gateway that does not support streamed Chat Completions.
 
+**Speculative decoding and quoted characters.** Some self-hosted servers (e.g. llama.cpp with `--spec-*` / draft-model speculative decoding) can split a multi-byte character — an em dash, curly quote, accented letter — across draft tokens and emit a Unicode replacement character (`�`) in its place. This is a model-server artifact, not a client decoding issue, and it has a quality-critical consequence: primary-text evidence is accepted only when the quoted anchor appears **verbatim** in the retrieved passage, so a mangled character inside a quoted span will cause an otherwise-valid assessment to be rejected (the user can retry, and decoding is nondeterministic so a retry often succeeds). If your sources contain such characters — the classical translations in the default corpus do — disable speculative decoding on the model server so quoted characters stay exact. Reasoning models are also verbose: the app allows AI-generated Socratic questions up to 800 characters, but lowering the model's reasoning effort keeps questions concise and assessments much faster.
+
 ### 3. Native Ollama (self-hosted)
 
 ```dotenv
