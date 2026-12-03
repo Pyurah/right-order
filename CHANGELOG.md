@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.4.6] - 2026-12-03
+
+### Changed
+- Citation validation made robust to false rejections, with the anti-fabrication guarantees
+  preserved. A live capture showed two model/corpus quirks that were rejecting *valid*
+  assessments:
+  - **Anchor matching** now compares the quote to the source after conservative normalization
+    (case, whitespace, smart quotes/dashes/ellipsis, and the stray `�` replacement char that
+    source-decoding left in the corpus). The words must still appear, in order, in the retrieved
+    passage — a fabricated quote still fails — but a real quote is no longer rejected over a
+    sentence-initial capital or a corpus encoding artifact. (The failing case: model quoted
+    "the just, then, is the lawful…" vs. the source's "The just, then…".)
+  - **Evidence→principle cross-reference** no longer requires an evidence item's principle to
+    also appear in the model's `principles` list (the same cosmetic inconsistency as the
+    diagram edges). The meaningful direction is kept and now checked as a subset: **every
+    applied principle must still be grounded in a retrieved passage.**
+
+### Unchanged (still strict)
+- A cited passage must be one actually retrieved (no invented sources); the quote's words must
+  be present in that passage; principle IDs must be real knowledge-base ids; the suggested order
+  cannot contain an unjust override; a claimed inversion must be shown as an override edge.
+
+### Notes
+- The `�` artifacts are in the stored corpus (`corpus.py` decoded some source bytes with
+  `errors='replace'`); normalization handles matching, but re-fetching cleaner source editions
+  would remove them at the root. 57 → 62 tests.
+
 ## [1.4.5] - 2026-12-03
 
 ### Changed

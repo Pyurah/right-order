@@ -68,11 +68,38 @@ class Tests(unittest.TestCase):
         self.assertLessEqual(len(out),801);self.assertTrue(out.endswith('…'));self.assertNotIn('  ',out)
         # a single giant token still truncates rather than raising
         self.assertTrue(server.ai_text('x'*2000,'Question',maxlen=800).endswith('…'))
+    def test_eval_scoring(self):
         good={'status':'disorder indicated','user_order':[{'relation':'overrides','lower':'a','higher':'b'}]}
         self.assertTrue(all(evaluate.score(good,{'status_in':['disorder indicated'],'inversion':True}).values()))
         bad={'status':'no disorder established','user_order':[]}
         s=evaluate.score(bad,{'status_in':['disorder indicated'],'inversion':True})
         self.assertFalse(s['status']);self.assertFalse(s['inversion'])
+    def _cite_passages(self, text):
+        return [{'id':'P0','source_id':'S0','source':'s','url':'https://u','location':'l','fetched':'2026-12-03','text':text}]
+    def test_citation_tolerates_case_and_corpus_artifacts(self):
+        # anchor differs only by sentence-initial case; corpus text carries a stray replacement char
+        passages=self._cite_passages('The just, then, is the lawful and the fair�, and the unjust is the unlawful.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[
+            {'passage_id':'P0','principle_id':'A47','application':'Applies prudence.','anchor':'the just, then, is the lawful'},
+            {'passage_id':'P0','principle_id':'RG4','application':'Extra grounding.','anchor':'the unjust is the unlawful'},  # principle not in the listed set is allowed
+        ]
+        self.assertEqual(server.assess_validate(self.result,passages)['status'],self.result['status'])
+    def test_fabricated_quote_still_rejected(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'liberty is the highest good'}]
+        with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
+    def test_fabricated_passage_still_rejected(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[{'passage_id':'NOPE','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]
+        with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
+    def test_applied_principle_without_evidence_rejected(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'},{'id':'A18','application':'y'}]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]  # A18 unsupported
+        with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
     def test_eval_cases_wellformed(self):
         valid=set(server.RESULT_SCHEMA['properties']['status']['enum']);ids=[c['id'] for c in evaluate.CASES]
         self.assertEqual(len(ids),len(set(ids)))

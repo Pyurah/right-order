@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.5'
+VERSION='1.4.6'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -57,6 +57,14 @@ def public_config():
 def clean(value,name,minlen=1,maxlen=6000):
     if not isinstance(value,str) or not minlen<=len(value.strip())<=maxlen: raise ValueError(f'{name} must contain {minlen}–{maxlen} characters.')
     return value.strip()
+def _norm(s):
+    # Conservative normalization for verbatim-anchor matching: drop the stray replacement char,
+    # unify smart quotes/dashes/ellipsis, collapse whitespace and casefold. Preserves word
+    # identity and order, so a fabricated quote still fails — only formatting differs.
+    s=s.replace('�','')
+    for a,b in (('’',"'"),('‘',"'"),('“','"'),('”','"'),('—','-'),('–','-'),('…','...')):
+        s=s.replace(a,b)
+    return re.sub(r'\s+',' ',s).strip().casefold()
 def ai_text(value,name,minlen=10,maxlen=800):
     # AI-generated display text (questions, follow-up): reject only if empty/too short (a real
     # generation failure), but truncate rather than reject if too long, so a verbose model never
@@ -106,14 +114,24 @@ def assess_validate(r, passages=None):
     if r['status']=='disorder indicated' and not any(e['relation']=='overrides' for e in r['user_order']): raise ValueError('An identified inversion must be shown in the diagram.')
     if passages is not None:
         allowed={p['id']:p for p in passages}
-        if not r['evidence'] or any(e['passage_id'] not in allowed or e['principle_id'] not in {p['id'] for p in r['principles']} or not e['application'].strip() for e in r['evidence']): raise ValueError('Primary-text citation validation failed.')
+        # Citation integrity: evidence must exist, each cited passage must be one actually
+        # retrieved (no invented sources), and the note must be non-empty. The evidence
+        # principle_id is already constrained to a real knowledge-base id by the schema; we do
+        # NOT also require it to appear in the model's own principles list (a cosmetic cross-ref
+        # the model gets wrong) — the meaningful direction, that every APPLIED principle is
+        # grounded, is checked below.
+        if not r['evidence'] or any(e['passage_id'] not in allowed or not e['application'].strip() for e in r['evidence']): raise ValueError('Primary-text citation validation failed.')
         totals={}
         for e in r['evidence']:
             p=allowed[e['passage_id']]; anchor=e['anchor']; count=len(anchor.split())
-            if not 3<=count<=12 or anchor not in p['text']:raise ValueError('Quoted locator is not an exact short phrase from the retrieved passage.')
+            # The quoted words must appear, in order, in the retrieved source (no fabricated
+            # quotes). Compare after conservative normalization so a real quote is not rejected
+            # over sentence-initial capitalization, whitespace, smart quotes/dashes, or a stray
+            # replacement character left in the corpus by source-decoding.
+            if not 3<=count<=12 or _norm(anchor) not in _norm(p['text']):raise ValueError('Quoted locator is not an exact short phrase from the retrieved passage.')
             sid=p['source_id'];totals[sid]=totals.get(sid,0)+count
             if totals[sid]>24:raise ValueError('Source quotation limit exceeded.')
-        if set(e['principle_id'] for e in r['evidence'])!={p['id'] for p in r['principles']}:raise ValueError('Every applied principle needs retrieved textual support.')
+        if not ({p['id'] for p in r['principles']} <= {e['principle_id'] for e in r['evidence']}):raise ValueError('Every applied principle needs retrieved textual support.')
         if not r['circumstances'] or not r['objection'].strip():raise ValueError('Assessment omitted independent challenge.')
         if r['status']=='insufficient information' and any(e['relation']=='overrides' for e in r['user_order']):raise ValueError('Unresolved uncertainty cannot be displayed as a definite inversion.')
     return r
