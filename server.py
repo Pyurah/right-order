@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.4'
+VERSION='1.4.5'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -92,9 +92,15 @@ def assess_validate(r, passages=None):
     if not r['principles'] or any(p['id'] not in {x['id'] for x in KB['principles']} for p in r['principles']): raise ValueError('AI reference check failed. Retry.')
     names=[g['name'] for g in r['goods']]
     if len(set(names))!=len(names) or any(not n.strip() for n in names): raise ValueError('AI produced duplicate or empty goods. Retry.')
+    # Diagram edges name their own endpoints. Models often phrase a good more granularly in an
+    # edge than in the goods list, so we require only non-empty endpoints and no self-loop rather
+    # than an exact match to a declared good. The integrity guards that matter (no unjust override
+    # in the suggested order, a claimed inversion shown as an override, verbatim source anchors,
+    # known principle IDs) are enforced below and do not depend on this.
     for key in ('user_order','proposed_order'):
         for edge in r[key]:
-            if edge['lower'] not in names or edge['higher'] not in names or edge['lower']==edge['higher']: raise ValueError('AI diagram contains an invalid relationship. Retry.')
+            lo,hi=edge['lower'].strip(),edge['higher'].strip()
+            if not lo or not hi or lo.casefold()==hi.casefold(): raise ValueError('AI diagram contains an invalid relationship. Retry.')
     if r['status']=='insufficient information' and not r['unknowns']: raise ValueError('AI indicated uncertainty without identifying missing information. Retry.')
     if any(e['relation']=='overrides' for e in r['proposed_order']): raise ValueError('Suggested ordering cannot endorse an unjust override.')
     if r['status']=='disorder indicated' and not any(e['relation']=='overrides' for e in r['user_order']): raise ValueError('An identified inversion must be shown in the diagram.')

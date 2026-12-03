@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.4.5] - 2026-12-03
+
+### Changed
+- Relaxed the diagram-edge validation: an edge endpoint no longer has to be an **exact** match to a
+  name in the `goods` list. A live capture showed the model routinely phrases a good more granularly
+  in an edge than in the goods list (e.g. goods list `"Justice to the harmed group"`, edge
+  `"Objective justice"`), which made the strict match reject almost every complex assessment with
+  `"AI diagram contains an invalid relationship."` Edges now require only non-empty endpoints and no
+  self-loop (case-insensitive). This is **not** one of the grounding safeguards — the anti-hallucination
+  guards are unchanged and still enforced: principle IDs must exist in the knowledge base, every
+  applied principle must be tied to a retrieved passage, quote anchors must appear verbatim in the
+  source, the suggested order cannot contain an unjust override, and a claimed inversion must be shown
+  as an override edge.
+
+### Notes
+- The remaining strict guards (verbatim anchors, principle↔passage support) are intentional and must
+  hold; if a specific model trips them repeatedly, that is a model-fidelity signal to address at the
+  model layer (lower reasoning effort, disable speculative decoding for exact quotes, or a more capable
+  model — measure with `evaluate.py`), not by loosening the safeguards. 56 → 57 tests.
+
 ## [1.4.4] - 2026-12-03
 
 ### Fixed

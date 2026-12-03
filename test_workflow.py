@@ -1,4 +1,5 @@
 import unittest
+import copy
 import types
 from unittest.mock import patch
 import server, evaluate
@@ -90,9 +91,15 @@ class Tests(unittest.TestCase):
     def test_proposed_inversion(self):
         self.result['proposed_order'][0]['relation']='overrides'
         with self.assertRaises(ValueError):server.assess_validate(self.result)
-    def test_bad_edge(self):
-        self.result['proposed_order'][0]['higher']='Nonexistent'
-        with self.assertRaises(ValueError): server.assess_validate(self.result)
+    def test_edge_endpoint_need_not_be_a_declared_good(self):
+        # Models phrase a good more granularly in an edge than in the goods list; that is allowed.
+        self.result['proposed_order'][0]['higher']='A more granular phrasing of Education'
+        self.assertEqual(server.assess_validate(self.result)['status'],self.result['status'])
+    def test_bad_edge_rejects_empty_and_self_loop(self):
+        r1=copy.deepcopy(self.result);r1['proposed_order'][0]['higher']='   '
+        with self.assertRaises(ValueError): server.assess_validate(r1)
+        r2=copy.deepcopy(self.result);e=r2['proposed_order'][0];e['higher']=e['lower']
+        with self.assertRaises(ValueError): server.assess_validate(r2)
     def test_bad_reference(self):
         self.result['principles'][0]['id']='invented'
         with self.assertRaises(ValueError): server.assess_validate(self.result)
