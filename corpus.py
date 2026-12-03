@@ -51,7 +51,7 @@ def fetch(s):
 
 def load():
     try:
-        v=json.loads(CACHE.read_text());return v if isinstance(v,dict) else {}
+        v=json.loads(CACHE.read_text(encoding='utf-8'));return v if isinstance(v,dict) else {}
     except (OSError,ValueError): return {}
 
 def refresh():
