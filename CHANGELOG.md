@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.2] - 2026-12-03
+
+### Added
+- Live progress indicator during AI calls: shows a stage-specific status message
+  and an elapsed-seconds counter that updates every second. Messages are tailored
+  per endpoint (`/api/questions`, `/api/followup`, `/api/assessment`) and progress
+  through meaningful stages (e.g. "Retrieving passages…", "First AI call…",
+  "Running independent review…", "Taking a while — model may be warming up").
+  The notice sticks to the top of the viewport while scrolling so it stays visible.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed
