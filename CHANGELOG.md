@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.4] - 2026-12-03
+
+### Added
+- `.vscode/launch.json`: seven run/debug configurations —
+  *Run Right Order*, *Debug Right Order* (browser suppressed for clean
+  debugging), *Debug Right Order (all code)* (justMyCode off for stepping
+  into stdlib/providers), *Run Tests*, *Debug Test (current file)*,
+  *Index Corpus*, and *Smoke Test* (labelled billable).
+  All configs load `.env` automatically via `envFile`.
+- `.vscode/tasks.json`: *Install Requirements*, *Index Corpus*,
+  *Run All Tests* (default test task), *Check for Updates* (git pull).
+- `.vscode/settings.json`: unittest discovery enabled, `__pycache__` and
+  `data/` hidden from the file explorer, 100-char ruler.
+
 ## [1.0.3] - 2026-12-03
 
 ### Added
