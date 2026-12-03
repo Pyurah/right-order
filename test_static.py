@@ -32,6 +32,17 @@ class StaticAssets(unittest.TestCase):
         self.assertIn('/app.js', html)
         self.assertIn('/style.css', html)
 
+    def test_dynamic_css_classes_have_rules(self):
+        """Classes rendered by app.js must have a matching rule in style.css.
+
+        Guards against an edit dropping a selector and orphaning its
+        declarations (which leaves braces balanced but the rule gone).
+        """
+        css = (STATIC / 'style.css').read_text(encoding='utf-8')
+        for cls in ('progress-notice', 'progress-spinner', 'progress-msg',
+                    'progress-elapsed', 'update-notice'):
+            self.assertIn('.' + cls + '{', css, msg=f'Missing CSS rule: .{cls}')
+
 
 if __name__ == '__main__':
     unittest.main()

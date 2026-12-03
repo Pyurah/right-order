@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.7] - 2026-12-03
+
+### Fixed
+- Loading indicator was unstyled — no box, no spacing between the spinner,
+  message and elapsed counter, and the counter was not right-aligned. The v1.0.3
+  edit that added `.update-notice` dropped the `.progress-notice{` selector,
+  orphaning its declarations so the browser discarded them (braces stayed
+  balanced, so the breakage was invisible to a brace check). Restored the selector.
+
+### Added
+- `test_static.py`: new `test_dynamic_css_classes_have_rules` check verifies that
+  every CSS class rendered by `app.js` (`progress-notice`, `progress-spinner`,
+  `progress-msg`, `progress-elapsed`, `update-notice`) has a matching rule in
+  `style.css`, guarding against a dropped-selector regression.
+
 ## [1.0.6] - 2026-12-03
 
 ### Fixed

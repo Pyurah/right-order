@@ -15,7 +15,7 @@ def _load_dotenv():
         k,_,v=ln.partition('='); k=k.strip(); v=v.strip().strip('"').strip("'")
         if k and k not in os.environ: os.environ[k]=v
 _load_dotenv()
-VERSION='1.0.6'
+VERSION='1.0.7'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
