@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.5] - 2026-12-03
+
+### Fixed
+- `.vscode/launch.json`: replaced the Python-side 0.5s open-browser timer with
+  VS Code's `serverReadyAction` on all three server configs. The debug adapter's
+  own startup overhead made the timer fire before the HTTP server was accepting
+  connections, leaving the browser on "Loading the reasoning tool…". VS Code now
+  watches the terminal for the server's ready line and opens the browser only once
+  it is reachable. `RIGHT_ORDER_NO_BROWSER=1` added to all server configs so
+  Python's timer does not compete.
+
 ## [1.0.4] - 2026-12-03
 
 ### Added
