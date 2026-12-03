@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.7] - 2026-12-03
+
+### Changed
+- When the model lists a principle it never grounds in a retrieved passage, that principle is
+  now **dropped from the output** rather than failing the whole assessment ("Every applied
+  principle needs retrieved textual support"). The user-facing guarantee is unchanged and still
+  enforced — **every principle shown is backed by a retrieved passage** — but one ungrounded
+  principle among several no longer discards the entire (expensive) assessment. If *no* principle
+  is grounded, the assessment is still rejected.
+
 ## [1.4.6] - 2026-12-03
 
 ### Changed

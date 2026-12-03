@@ -95,10 +95,17 @@ class Tests(unittest.TestCase):
         self.result['principles']=[{'id':'A47','application':'x'}]
         self.result['evidence']=[{'passage_id':'NOPE','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]
         with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
-    def test_applied_principle_without_evidence_rejected(self):
+    def test_applied_principle_without_evidence_is_pruned(self):
         passages=self._cite_passages('The just is the lawful and the fair.')
         self.result['principles']=[{'id':'A47','application':'x'},{'id':'A18','application':'y'}]
-        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]  # A18 unsupported
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]  # A18 ungrounded
+        out=server.assess_validate(self.result,passages)
+        ids=[p['id'] for p in out['principles']]
+        self.assertIn('A47',ids); self.assertNotIn('A18',ids)  # ungrounded principle dropped, not fatal
+    def test_no_grounded_principle_rejected(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A18','application':'y'}]  # only A18 listed, but evidence grounds A47
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]
         with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
     def test_eval_cases_wellformed(self):
         valid=set(server.RESULT_SCHEMA['properties']['status']['enum']);ids=[c['id'] for c in evaluate.CASES]

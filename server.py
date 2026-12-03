@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.6'
+VERSION='1.4.7'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -131,7 +131,12 @@ def assess_validate(r, passages=None):
             if not 3<=count<=12 or _norm(anchor) not in _norm(p['text']):raise ValueError('Quoted locator is not an exact short phrase from the retrieved passage.')
             sid=p['source_id'];totals[sid]=totals.get(sid,0)+count
             if totals[sid]>24:raise ValueError('Source quotation limit exceeded.')
-        if not ({p['id'] for p in r['principles']} <= {e['principle_id'] for e in r['evidence']}):raise ValueError('Every applied principle needs retrieved textual support.')
+        # Every principle SHOWN must be grounded in a retrieved passage. Rather than reject the
+        # whole assessment when the model lists a principle it forgot to cite, drop the ungrounded
+        # ones and keep the grounded subset; fail only if nothing is grounded at all.
+        grounded={e['principle_id'] for e in r['evidence']}
+        r['principles']=[p for p in r['principles'] if p['id'] in grounded]
+        if not r['principles']:raise ValueError('No applied principle is supported by a retrieved passage.')
         if not r['circumstances'] or not r['objection'].strip():raise ValueError('Assessment omitted independent challenge.')
         if r['status']=='insufficient information' and any(e['relation']=='overrides' for e in r['user_order']):raise ValueError('Unresolved uncertainty cannot be displayed as a definite inversion.')
     return r
