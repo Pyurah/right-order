@@ -1,4 +1,6 @@
 import json, unittest
+from io import BytesIO
+from contextlib import contextmanager
 from unittest.mock import patch
 import providers, server
 
@@ -11,9 +13,34 @@ def response(kind, value=VALUE):
     if kind=='ollama':return {'done':True,'done_reason':'stop','message':{'content':s}}
     return {'choices':[{'finish_reason':'stop','message':{'content':s}}]}
 
+def stream_bytes(kind, value=VALUE, finish='stop', refusal=False):
+    """Wire-format streamed body: NDJSON for ollama, SSE for openai-compatible.
+    Splits the JSON content into two deltas to exercise accumulation."""
+    s=json.dumps(value); mid=len(s)//2; a,b=s[:mid],s[mid:]
+    if kind=='ollama':
+        lines=[json.dumps({'message':{'content':a},'done':False}),
+               json.dumps({'message':{'content':b},'done':False}),
+               json.dumps({'message':{'content':''},'done':True,'done_reason':finish})]
+        return BytesIO(('\n'.join(lines)+'\n').encode())
+    first={'choices':[{'delta':({'refusal':'No.'} if refusal else {'content':a}),'finish_reason':None}]}
+    events=[': keepalive',
+            'data: '+json.dumps(first),
+            'data: '+json.dumps({'choices':[{'delta':{'content':b},'finish_reason':finish}]}),
+            'data: [DONE]']
+    return BytesIO(('\n\n'.join(events)+'\n\n').encode())
+
+@contextmanager
+def streamed(body):
+    """Patch build_opener so stream_content reads the given BytesIO body; yield the mock."""
+    with patch.object(providers.urllib.request,'build_opener') as m:
+        m.return_value.open.return_value.__enter__.return_value=body
+        yield m
+
 class ProviderTests(unittest.TestCase):
-    def config(self,kind):
-        return providers.load_provider({'AI_PROVIDER':kind,'OPENAI_API_KEY':'test-key','COMPATIBLE_BASE_URL':'https://example.org/v1','COMPATIBLE_MODEL':'example-model','COMPATIBLE_API_KEY':'test-compatible','OLLAMA_MODEL':'local-model'})
+    def config(self,kind,**over):
+        env={'AI_PROVIDER':kind,'OPENAI_API_KEY':'test-key','COMPATIBLE_BASE_URL':'https://example.org/v1','COMPATIBLE_MODEL':'example-model','COMPATIBLE_API_KEY':'test-compatible','OLLAMA_MODEL':'local-model'}
+        env.update(over)
+        return providers.load_provider(env)
     def call(self,p):return providers.generate(p,SCHEMA,'followup','Test system instructions',{'case':'Test case'})
     def test_direct_openai(self):
         p=self.config('openai')
@@ -22,21 +49,36 @@ class ProviderTests(unittest.TestCase):
             url,body,key,timeout=post.call_args.args
             self.assertEqual(url,'https://api.openai.com/v1/responses');self.assertEqual(key,'test-key');self.assertFalse(body['store']);self.assertEqual(body['text']['format']['schema'],SCHEMA)
     def test_generic_openai(self):
-        p=self.config('openai-compatible')
-        with patch.object(providers,'post_json',return_value=response(p.kind)) as post:
+        p=self.config('openai-compatible')  # streaming is the default for self-hosted paths
+        with streamed(stream_bytes(p.kind)) as m:
             self.assertEqual(self.call(p),VALUE)
-            url,body,key,_=post.call_args.args
-            self.assertEqual(url,'https://example.org/v1/chat/completions');self.assertEqual(key,'test-compatible');self.assertFalse(body['stream']);self.assertEqual(body['response_format']['json_schema']['schema'],SCHEMA);self.assertEqual(body['messages'][0]['role'],'system')
+            req=m.return_value.open.call_args.args[0];body=json.loads(req.data)
+            self.assertEqual(req.full_url,'https://example.org/v1/chat/completions');self.assertEqual(req.get_header('Authorization'),'Bearer test-compatible');self.assertTrue(body['stream']);self.assertEqual(body['response_format']['json_schema']['schema'],SCHEMA);self.assertEqual(body['messages'][0]['role'],'system')
     def test_ollama_native(self):
-        p=self.config('ollama')
-        with patch.object(providers,'post_json',return_value=response(p.kind)) as post:
+        p=self.config('ollama')  # streaming is the default for self-hosted paths
+        with streamed(stream_bytes(p.kind)) as m:
             self.assertEqual(self.call(p),VALUE)
-            url,body,key,_=post.call_args.args
-            self.assertEqual(url,'http://127.0.0.1:11434/api/chat');self.assertEqual(key,'');self.assertEqual(body['format'],SCHEMA);self.assertEqual(body['options']['num_ctx'],65536);self.assertFalse(body['stream'])
+            req=m.return_value.open.call_args.args[0];body=json.loads(req.data)
+            self.assertEqual(req.full_url,'http://127.0.0.1:11434/api/chat');self.assertIsNone(req.get_header('Authorization'));self.assertEqual(body['format'],SCHEMA);self.assertEqual(body['options']['num_ctx'],65536);self.assertTrue(body['stream'])
+    def test_streaming_accumulates_and_completes(self):
+        for kind in ('openai-compatible','ollama'):
+            with self.subTest(kind=kind),streamed(stream_bytes(kind)):
+                self.assertEqual(self.call(self.config(kind)),VALUE)
+    def test_streaming_truncation_and_refusal(self):
+        for kind in ('openai-compatible','ollama'):
+            with self.subTest(kind=kind,case='length'),streamed(stream_bytes(kind,finish='length')):
+                with self.assertRaises(ValueError):self.call(self.config(kind))
+        with self.subTest(case='refusal'),streamed(stream_bytes('openai-compatible',refusal=True)):
+            with self.assertRaises(ValueError):self.call(self.config('openai-compatible'))
+    def test_non_streaming_fallback(self):
+        for kind in ('openai-compatible','ollama'):
+            with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=response(kind)) as post:
+                p=self.config(kind,AI_STREAM='0');self.assertEqual(self.call(p),VALUE)
+                self.assertFalse(post.call_args.args[1]['stream'])
     def test_generic_modes_and_token_field(self):
         for mode in ('json_object','prompt'):
             with self.subTest(mode=mode):
-                p=providers.load_provider({'AI_PROVIDER':'openai-compatible','COMPATIBLE_BASE_URL':'http://localhost:8000/v1','COMPATIBLE_MODEL':'local','COMPATIBLE_JSON_MODE':mode,'COMPATIBLE_TOKEN_FIELD':'max_completion_tokens'})
+                p=providers.load_provider({'AI_PROVIDER':'openai-compatible','COMPATIBLE_BASE_URL':'http://localhost:8000/v1','COMPATIBLE_MODEL':'local','COMPATIBLE_JSON_MODE':mode,'COMPATIBLE_TOKEN_FIELD':'max_completion_tokens','AI_STREAM':'0'})
                 with patch.object(providers,'post_json',return_value=response(p.kind)) as post:
                     self.assertEqual(self.call(p),VALUE);body=post.call_args.args[1];self.assertIn('max_completion_tokens',body);self.assertIn('matching this schema',body['messages'][0]['content'])
                     if mode=='prompt':self.assertNotIn('response_format',body)
@@ -45,11 +87,11 @@ class ProviderTests(unittest.TestCase):
         for kind in providers.LABELS:
             for invalid in ({},{'question':3},{'question':'valid','extra':'unwanted'}):
                 with self.subTest(kind=kind,invalid=invalid),patch.object(providers,'post_json',return_value=response(kind,invalid)):
-                    with self.assertRaises(ValueError):self.call(self.config(kind))
+                    with self.assertRaises(ValueError):self.call(self.config(kind,AI_STREAM='0'))
     def test_truncation_and_refusal(self):
         for kind,raw in [('openai',{'status':'incomplete'}),('openai',{'status':'completed','output':[{'content':[{'type':'refusal'}]}]}),('openai-compatible',{'choices':[{'finish_reason':'length','message':{'content':json.dumps(VALUE)}}]}),('ollama',{'done':True,'done_reason':'length','message':{'content':json.dumps(VALUE)}})]:
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=raw):
-                with self.assertRaises(ValueError):self.call(self.config(kind))
+                with self.assertRaises(ValueError):self.call(self.config(kind,AI_STREAM='0'))
     def test_incomplete_configuration(self):
         for kind in providers.LABELS:
             p=providers.load_provider({'AI_PROVIDER':kind});self.assertFalse(p.ready)
@@ -61,7 +103,7 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(e=e),self.assertRaises(ValueError):providers.load_provider(e)
     def test_no_silent_fallback(self):
         with patch.object(providers,'post_json',side_effect=ValueError('network failed')) as post:
-            with self.assertRaisesRegex(ValueError,'network failed'):self.call(self.config('ollama'))
+            with self.assertRaisesRegex(ValueError,'network failed'):self.call(self.config('ollama',AI_STREAM='0'))
             post.assert_called_once()
     def test_public_config_redacts_credentials(self):
         for kind in providers.LABELS:

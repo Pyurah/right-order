@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.3.0] - 2026-12-03
+
+### Added
+- Streaming transport for the self-hosted AI backends (`providers.py`). The
+  `openai-compatible` (SSE) and `ollama` (NDJSON) paths now request `stream: true`
+  by default and read the response incrementally via a new `stream_content()`
+  function. `AI_TIMEOUT_SECONDS` consequently acts as an **inactivity timeout**
+  (maximum silence between chunks) rather than a total deadline, so a slow local
+  model no longer times out while it is still producing output — while a stalled
+  connection is still caught after that interval. Content is accumulated and then
+  validated by the same `json.loads` + `validate_schema` tail, so structured-output
+  guarantees are unchanged.
+- `AI_STREAM` env var (default `1`). Set `0` to restore a single non-streaming
+  request with one total deadline, for a gateway that does not support streaming.
+  The OpenAI direct (Responses API) path is unchanged and always non-streaming.
+- Provider streaming tests in `test_providers.py` (delta accumulation, SSE/NDJSON
+  truncation and refusal, and the non-streaming fallback). Test count 42 → 45.
+
+### Changed
+- `.env.example` and README (AI-configuration sections 2 & 3): document the
+  inactivity-timeout semantics and `AI_STREAM`.
+- `server.py` `VERSION` → `1.3.0`.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

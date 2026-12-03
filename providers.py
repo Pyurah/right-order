@@ -15,6 +15,7 @@ class Provider:
     token_field: str = 'max_tokens'
     timeout: int = 110
     context: int = 65536
+    stream: bool = True
 
     @property
     def ready(self):
@@ -33,8 +34,11 @@ def load_provider(env=None):
     timeout = int(e.get('AI_TIMEOUT_SECONDS', '110'))
     if not 10 <= timeout <= 600:
         raise ValueError('AI_TIMEOUT_SECONDS must be between 10 and 600.')
+    # When streaming, AI_TIMEOUT_SECONDS is an inactivity timeout (max silence between chunks),
+    # not a total deadline, so a slow local model never times out while it is still producing.
+    stream = e.get('AI_STREAM', '1').strip().lower() not in ('0', 'false', 'no', 'off')
     if kind == 'openai':
-        return Provider(kind, e.get('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', e.get('OPENAI_API_KEY', '').strip(), timeout=timeout)
+        return Provider(kind, e.get('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', e.get('OPENAI_API_KEY', '').strip(), timeout=timeout, stream=False)
     if kind == 'openai-compatible':
         base = e.get('COMPATIBLE_BASE_URL', '').strip().rstrip('/')
         model = e.get('COMPATIBLE_MODEL', '').strip()
@@ -58,7 +62,7 @@ def load_provider(env=None):
     context = int(e.get('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
     if context < 4096 or context > 262144:
         raise ValueError('OLLAMA_NUM_CTX must be between 4096 and 262144.')
-    return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context)
+    return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context, stream)
 
 
 def validate_schema(value, schema):
@@ -116,6 +120,72 @@ def post_json(url, payload, key, timeout):
         raise ValueError('AI provider returned invalid JSON.') from None
 
 
+def stream_content(provider, payload):
+    """Read a streamed Chat Completions (SSE) or Ollama (NDJSON) response incrementally.
+
+    The socket timeout acts as an inactivity timeout: each line read waits up to
+    provider.timeout for the next chunk, so a model that keeps producing output never
+    times out, while a connection that goes silent is caught after that interval.
+    Returns the accumulated content string; raises ValueError on refusal, truncation,
+    an incomplete stream, an oversized response, or a transport error.
+    """
+    headers = {'Content-Type': 'application/json',
+               'Accept': 'text/event-stream' if provider.kind == 'openai-compatible' else 'application/x-ndjson'}
+    if provider.key:
+        headers['Authorization'] = 'Bearer ' + provider.key
+    req = urllib.request.Request(provider.endpoint, data=json.dumps(payload, ensure_ascii=False).encode(), headers=headers)
+    chunks = []
+    total = 0
+    done = False
+    finish = None
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=provider.timeout) as response:
+            for raw in response:
+                total += len(raw)
+                if total > 4 * 1024 * 1024:
+                    raise ValueError('AI response exceeded the size limit.')
+                line = raw.decode('utf-8', 'replace').strip()
+                if not line:
+                    continue
+                if provider.kind == 'ollama':
+                    obj = json.loads(line)
+                    msg = obj.get('message') or {}
+                    chunks.append(msg.get('content', ''))
+                    if obj.get('done'):
+                        done = True
+                        finish = obj.get('done_reason')
+                        break
+                else:  # openai-compatible SSE
+                    if line.startswith(':') or not line.startswith('data:'):
+                        continue
+                    data = line[5:].strip()
+                    if data == '[DONE]':
+                        done = True
+                        break
+                    obj = json.loads(data)
+                    choice = (obj.get('choices') or [{}])[0]
+                    delta = choice.get('delta') or {}
+                    if delta.get('refusal'):
+                        raise ValueError('AI declined the request. No result was accepted.')
+                    chunks.append(delta.get('content') or '')
+                    if choice.get('finish_reason'):
+                        finish = choice['finish_reason']
+    except urllib.error.HTTPError as e:
+        raise ValueError(f'AI provider returned HTTP {e.code}. Check the configured model, endpoint, credentials, structured-output support and quota.') from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ValueError(f'AI stopped sending output for over {provider.timeout} seconds, or the connection failed. Your answers remain on this page. Retry when ready.') from None
+    except (json.JSONDecodeError, UnicodeError):
+        raise ValueError('AI provider returned invalid JSON.') from None
+    if not done:
+        raise ValueError('AI did not complete its response. No result was accepted.')
+    if finish not in ('stop', None):
+        raise ValueError('AI declined or did not complete its response. No result was accepted.')
+    content = ''.join(chunks)
+    if not content.strip():
+        raise ValueError('AI returned an empty response. No result was accepted.')
+    return content
+
+
 def generate(provider, schema, name, instructions, data):
     if not provider.ready:
         raise ValueError('Live AI is not configured. Ask the operator to configure a backend. The worked example remains available.')
@@ -126,7 +196,7 @@ def generate(provider, schema, name, instructions, data):
     else:
         # Also supply the schema in the system prompt for servers which support only JSON mode.
         messages = [{'role': 'system', 'content': instructions + '\nReturn only a JSON object matching this schema exactly:\n' + json.dumps(schema, ensure_ascii=False)}, {'role': 'user', 'content': user}]
-        payload = {'model': provider.model, 'messages': messages, 'stream': False}
+        payload = {'model': provider.model, 'messages': messages, 'stream': provider.stream}
         if provider.kind == 'ollama':
             payload.update(format=schema, options={'num_predict': budget, 'num_ctx': provider.context, 'temperature': 0})
         else:
@@ -135,6 +205,13 @@ def generate(provider, schema, name, instructions, data):
                 payload['response_format'] = {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}
             elif provider.json_mode == 'json_object':
                 payload['response_format'] = {'type': 'json_object'}
+    if provider.kind != 'openai' and provider.stream:
+        content = stream_content(provider, payload)
+        try:
+            result = json.loads(content)
+        except (ValueError, TypeError):
+            raise ValueError('AI returned an invalid structured response. No result was accepted.') from None
+        return validate_schema(result, schema)
     raw = post_json(provider.endpoint, payload, provider.key, provider.timeout)
     try:
         if provider.kind == 'openai':
