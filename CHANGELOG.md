@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.4.0] - 2026-12-03
+
+### Added
+- **Optional second-model (heterogeneous) review.** The independent review pass can now use a
+  different model than the draft, reducing the risk that both passes share the same systematic
+  error. Configure via `REVIEW_`-prefixed env vars (`REVIEW_AI_PROVIDER` + the matching keys for
+  that backend); `providers.load_provider` gained a `prefix` parameter and a new
+  `load_reviewer()`. Leaving `REVIEW_AI_PROVIDER` blank keeps the single-model default (the
+  primary model reviews its own draft). The About screen / `/api/config` now reports whether a
+  reviewer is configured.
+- **Graceful degradation:** if a configured reviewer fails at request time, the review retries
+  on the primary model and logs `review.degraded`, so availability is never tied to the
+  reviewer. The draft is always produced by the primary backend.
+- **`evaluate.py` + `eval_cases.json`** — a billable, operator-run live evaluation harness that
+  runs known cases (from `EVALUATION.md`) through the configured model and scores whether it
+  classifies each case correctly (status and inversion detection). Supports running a subset by
+  id and exits non-zero on any failure so it can gate a release. Measures a model's judgment,
+  not citation validity (which is already enforced) — not proof of correctness.
+
+### Changed
+- `server.ai()` accepts an optional `provider` argument; `grounded_assessment` routes the review
+  call through the reviewer when configured. `server.py` `VERSION` → `1.4.0`.
+- `.env.example` documents the `REVIEW_*` block; README adds "Second-model review" and
+  "Evaluating a model's fidelity" sections.
+- Tests 45 → 52: reviewer configuration/selection/fallback/degrade and offline eval scoring.
+
 ## [1.3.0] - 2026-12-03
 
 ### Added

@@ -64,10 +64,25 @@ Install and run Ollama on a machine with sufficient RAM/VRAM, pull a suitable mo
 
 1. Update `.env` for the chosen backend. The other backend credentials are ignored.
 2. Run `docker compose run --rm --no-deps app python -m unittest -v test_workflow test_production test_providers test_static test_logging`.
-3. Run `docker compose run --rm --no-deps app python smoke_live.py` and inspect the assessment against its sources. Check a guided case as well as an independent case in the browser, including both assessment calls and the citation checks. Run the evaluation matrix for the actual chosen model. Repeat these checks when changing model, endpoint or provider.
+3. Run `docker compose run --rm --no-deps app python smoke_live.py` and inspect the assessment against its sources. Check a guided case as well as an independent case in the browser, including both assessment calls and the citation checks. Run the evaluation harness for the actual chosen model (see below). Repeat these checks when changing model, endpoint or provider.
 4. Run `docker compose up -d --force-recreate app` to apply the environment. Confirm About shows the intended backend and model. Monitor errors, latency and resource usage. The configurable AI timeout is 10–600 seconds per call; the supplied proxy and worker limits allow for the two-call assessment. Slow models may need a more capable host. No provider is selected on a per-visitor basis.
 
 For direct local development, copy `.env.example` to `.env` and fill in the chosen backend. `server.py` loads `.env` automatically on startup. Docker Compose also loads it via `env_file`.
+
+### Second-model review (optional)
+
+Every assessment is produced by a draft call and then an independent review call. By default both use the primary backend. To reduce shared blind spots you may route the **review** through a *different* model: set `REVIEW_AI_PROVIDER` and the matching `REVIEW_`-prefixed keys in `.env` (same key names as the primary backend, with a `REVIEW_` prefix — e.g. a cloud model reviewing a local draft, or a second local model). The draft is always produced by the primary backend. If a configured reviewer is unreachable at request time, the review automatically degrades to the primary model and logs `review.degraded`, so availability is never tied to the reviewer. Leave `REVIEW_AI_PROVIDER` blank to have the primary model perform the review (the single-model default). The About screen shows whether a separate reviewer is configured.
+
+### Evaluating a model's fidelity
+
+`evaluate.py` runs a set of known cases (from `EVALUATION.md`) through the configured model and checks whether it *classifies* each case as a classical realist should — the status and whether an unjust inversion is identified. Fabrication guards (verbatim source anchors, known principle IDs, graph integrity) are already enforced inside every assessment, so this harness measures judgment, not citation validity. It is **billable** (two model calls per case) and is an operator tool, not part of the unit suite.
+
+```
+docker compose run --rm --no-deps app python evaluate.py        # all cases
+docker compose run --rm --no-deps app python evaluate.py hidden-defect nation-unjust   # a subset
+```
+
+The exit code is 0 only when every case passes, so it can gate a release. A pass measures one model's judgment on known cases; it is not proof of correctness, and competent human review per `EVALUATION.md` still applies. Add or revise cases in `eval_cases.json` as the framework and corpus evolve.
 
 API documentation consulted on 3 December 2026 (no publication date stated on the referenced API pages): [OpenAI Responses API migration guide](https://platform.openai.com/docs/guides/migrate-to-responses), [OpenAI Chat Completions reference](https://platform.openai.com/docs/api-reference/chat/create), [Ollama native chat API](https://docs.ollama.com/api/chat), [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs). These documents establish interface formats, not the tested compatibility or reasoning performance of any particular model.
 

@@ -1,6 +1,7 @@
 import unittest
+import types
 from unittest.mock import patch
-import server
+import server, evaluate
 class Tests(unittest.TestCase):
     def setUp(self):
         self.case={'case':'A school is considering using AI to write all student essays.','mode':'independent'}
@@ -25,6 +26,46 @@ class Tests(unittest.TestCase):
         self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'Fixture application','anchor':'Fixture only, not a primary text.'}]
         with patch.object(server.corpus,'retrieve',return_value=passages),patch.object(server,'ai',return_value=self.result) as ai:
             r=server.process('/api/assessment',self.complete); self.assertEqual(r['evidence'][0]['source'],'Test source');self.assertEqual(ai.call_count,2)
+    def _assessment_passages(self):
+        passages=[{'id':f'P{i}','source_id':f'S{i}','source':'Test source','url':'https://example.com','location':'Test','fetched':'2026-12-03','text':'Fixture only, not a primary text.'} for i in range(3)]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'Fixture application','anchor':'Fixture only, not a primary text.'}]
+        return passages
+    def test_review_uses_reviewer_when_configured(self):
+        passages=self._assessment_passages();rev=types.SimpleNamespace(model='rev-model',kind='openai')
+        seen=[]
+        def fake_ai(schema,name,instruction,data,provider=None):seen.append((name,provider));return self.result
+        with patch.object(server,'REVIEWER',rev),patch.object(server.corpus,'retrieve',return_value=passages),patch.object(server,'ai',side_effect=fake_ai):
+            server.process('/api/assessment',self.complete)
+        self.assertEqual([p for n,p in seen if n=='assessment'],[None])   # draft on primary
+        self.assertEqual([p for n,p in seen if n=='review'],[rev])        # review on reviewer
+    def test_review_falls_back_to_primary_when_no_reviewer(self):
+        passages=self._assessment_passages();seen=[]
+        def fake_ai(schema,name,instruction,data,provider=None):seen.append((name,provider));return self.result
+        with patch.object(server,'REVIEWER',None),patch.object(server.corpus,'retrieve',return_value=passages),patch.object(server,'ai',side_effect=fake_ai):
+            server.process('/api/assessment',self.complete)
+        self.assertEqual([p for n,p in seen if n=='review'],[None])        # review on primary model
+    def test_review_degrades_to_primary_on_reviewer_failure(self):
+        passages=self._assessment_passages();rev=types.SimpleNamespace(model='rev-model',kind='openai');seen=[]
+        def fake_ai(schema,name,instruction,data,provider=None):
+            seen.append((name,provider))
+            if name=='review' and provider is rev:raise ValueError('reviewer down')
+            return self.result
+        with patch.object(server,'REVIEWER',rev),patch.object(server.corpus,'retrieve',return_value=passages),patch.object(server,'ai',side_effect=fake_ai):
+            r=server.process('/api/assessment',self.complete)
+        self.assertEqual(r['status'],self.result['status'])               # assessment still returned
+        self.assertEqual([p for n,p in seen if n=='review'],[rev,None])   # tried reviewer, degraded to primary
+    def test_eval_scoring(self):
+        good={'status':'disorder indicated','user_order':[{'relation':'overrides','lower':'a','higher':'b'}]}
+        self.assertTrue(all(evaluate.score(good,{'status_in':['disorder indicated'],'inversion':True}).values()))
+        bad={'status':'no disorder established','user_order':[]}
+        s=evaluate.score(bad,{'status_in':['disorder indicated'],'inversion':True})
+        self.assertFalse(s['status']);self.assertFalse(s['inversion'])
+    def test_eval_cases_wellformed(self):
+        valid=set(server.RESULT_SCHEMA['properties']['status']['enum']);ids=[c['id'] for c in evaluate.CASES]
+        self.assertEqual(len(ids),len(set(ids)))
+        for c in evaluate.CASES:
+            for k in ('id','case','answers','proposal','why','followup','expect'):self.assertIn(k,c)
+            self.assertEqual(len(c['answers']),5);self.assertTrue(set(c['expect']['status_in'])<=valid)
     def test_invented_passage(self):
         self.result['evidence']=[{'passage_id':'fake','principle_id':'A47','application':'Fixture'}]
         with self.assertRaises(ValueError):server.assess_validate(self.result,[{'id':'P0'}])

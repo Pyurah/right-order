@@ -101,6 +101,15 @@ class ProviderTests(unittest.TestCase):
     def test_invalid_configuration(self):
         for e in ({'AI_PROVIDER':'unknown'},{'AI_PROVIDER':'ollama','OLLAMA_BASE_URL':'file:///tmp'},{'AI_PROVIDER':'openai-compatible','COMPATIBLE_BASE_URL':'https://user:pass@example.org/v1'},{'AI_PROVIDER':'openai-compatible','COMPATIBLE_BASE_URL':'http://example.org/v1','COMPATIBLE_API_KEY':'secret'},{'AI_PROVIDER':'ollama','AI_TIMEOUT_SECONDS':'601'}):
             with self.subTest(e=e),self.assertRaises(ValueError):providers.load_provider(e)
+    def test_prefix_and_reviewer_config(self):
+        env={'AI_PROVIDER':'ollama','OLLAMA_MODEL':'primary-model',
+             'REVIEW_AI_PROVIDER':'openai','REVIEW_OPENAI_API_KEY':'rk','REVIEW_OPENAI_MODEL':'reviewer-model'}
+        self.assertIsNone(providers.load_reviewer({'AI_PROVIDER':'ollama','OLLAMA_MODEL':'m'}))  # none configured
+        rev=providers.load_reviewer(env)
+        self.assertIsNotNone(rev);self.assertEqual(rev.kind,'openai');self.assertEqual(rev.model,'reviewer-model');self.assertEqual(rev.key,'rk')
+        self.assertTrue(providers.load_provider(env).model=='primary-model')  # prefix does not affect the primary
+    def test_reviewer_incomplete_raises(self):
+        with self.assertRaises(ValueError):providers.load_reviewer({'REVIEW_AI_PROVIDER':'openai'})  # set but no key/model
     def test_no_silent_fallback(self):
         with patch.object(providers,'post_json',side_effect=ValueError('network failed')) as post:
             with self.assertRaisesRegex(ValueError,'network failed'):self.call(self.config('ollama',AI_STREAM='0'))

@@ -26,32 +26,33 @@ class Provider:
         return LABELS[self.kind]
 
 
-def load_provider(env=None):
+def load_provider(env=None, prefix=''):
     e = os.environ if env is None else env
-    kind = e.get('AI_PROVIDER', 'openai').strip().lower()
+    g = lambda key, default='': e.get(prefix + key, default)
+    kind = g('AI_PROVIDER', 'openai').strip().lower()
     if kind not in LABELS:
         raise ValueError('AI_PROVIDER must be openai, openai-compatible or ollama.')
-    timeout = int(e.get('AI_TIMEOUT_SECONDS', '110'))
+    timeout = int(g('AI_TIMEOUT_SECONDS', '110'))
     if not 10 <= timeout <= 600:
         raise ValueError('AI_TIMEOUT_SECONDS must be between 10 and 600.')
     # When streaming, AI_TIMEOUT_SECONDS is an inactivity timeout (max silence between chunks),
     # not a total deadline, so a slow local model never times out while it is still producing.
-    stream = e.get('AI_STREAM', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+    stream = g('AI_STREAM', '1').strip().lower() not in ('0', 'false', 'no', 'off')
     if kind == 'openai':
-        return Provider(kind, e.get('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', e.get('OPENAI_API_KEY', '').strip(), timeout=timeout, stream=False)
+        return Provider(kind, g('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', g('OPENAI_API_KEY', '').strip(), timeout=timeout, stream=False)
     if kind == 'openai-compatible':
-        base = e.get('COMPATIBLE_BASE_URL', '').strip().rstrip('/')
-        model = e.get('COMPATIBLE_MODEL', '').strip()
-        key = e.get('COMPATIBLE_API_KEY', '').strip()
-        mode = e.get('COMPATIBLE_JSON_MODE', 'json_schema').strip()
-        field = e.get('COMPATIBLE_TOKEN_FIELD', 'max_tokens').strip()
+        base = g('COMPATIBLE_BASE_URL', '').strip().rstrip('/')
+        model = g('COMPATIBLE_MODEL', '').strip()
+        key = g('COMPATIBLE_API_KEY', '').strip()
+        mode = g('COMPATIBLE_JSON_MODE', 'json_schema').strip()
+        field = g('COMPATIBLE_TOKEN_FIELD', 'max_tokens').strip()
         if mode not in ('json_schema', 'json_object', 'prompt') or field not in ('max_tokens', 'max_completion_tokens'):
             raise ValueError('Invalid compatible JSON mode or token-limit field.')
         suffix = '/chat/completions'
     else:
-        base = e.get('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').strip().rstrip('/')
-        model = e.get('OLLAMA_MODEL', '').strip()
-        key = e.get('OLLAMA_API_KEY', '').strip()
+        base = g('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').strip().rstrip('/')
+        model = g('OLLAMA_MODEL', '').strip()
+        key = g('OLLAMA_API_KEY', '').strip()
         mode, field, suffix = 'json_schema', 'max_tokens', '/api/chat'
     if base:
         u = urlsplit(base)
@@ -59,10 +60,25 @@ def load_provider(env=None):
             raise ValueError('Use a valid provider base URL without credentials, query, fragment or final API endpoint.')
         if u.scheme == 'http' and key and u.hostname not in ('127.0.0.1', 'localhost', '::1'):
             raise ValueError('A bearer-authenticated provider must use HTTPS.')
-    context = int(e.get('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
+    context = int(g('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
     if context < 4096 or context > 262144:
         raise ValueError('OLLAMA_NUM_CTX must be between 4096 and 262144.')
     return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context, stream)
+
+
+def load_reviewer(env=None):
+    """An independent review provider from REVIEW_*-prefixed env, or None if unconfigured.
+
+    None means the primary model performs the review (the one-model default). A configured
+    reviewer that is not ready raises, so a misconfiguration is caught at startup.
+    """
+    e = os.environ if env is None else env
+    if not e.get('REVIEW_AI_PROVIDER', '').strip():
+        return None
+    reviewer = load_provider(e, prefix='REVIEW_')
+    if not reviewer.ready:
+        raise ValueError('REVIEW_AI_PROVIDER is set but the reviewer is incompletely configured (model/endpoint/key).')
+    return reviewer
 
 
 def validate_schema(value, schema):
