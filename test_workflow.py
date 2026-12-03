@@ -54,7 +54,19 @@ class Tests(unittest.TestCase):
             r=server.process('/api/assessment',self.complete)
         self.assertEqual(r['status'],self.result['status'])               # assessment still returned
         self.assertEqual([p for n,p in seen if n=='review'],[rev,None])   # tried reviewer, degraded to primary
-    def test_eval_scoring(self):
+    def test_ai_text_truncates_not_rejects(self):
+        # too short -> reject (a real generation failure)
+        with self.assertRaises(ValueError): server.ai_text('hi','Follow-up')
+        with self.assertRaises(ValueError): server.ai_text('','Question')
+        # normal length -> passed through unchanged
+        q='Is the chosen means actually just, given what is owed to the people affected?'
+        self.assertEqual(server.ai_text(q,'Question'),q)
+        # over the cap -> truncated with an ellipsis, cut at a word boundary, never raises
+        long=('word '*400).strip()
+        out=server.ai_text(long,'Follow-up',maxlen=800)
+        self.assertLessEqual(len(out),801);self.assertTrue(out.endswith('…'));self.assertNotIn('  ',out)
+        # a single giant token still truncates rather than raising
+        self.assertTrue(server.ai_text('x'*2000,'Question',maxlen=800).endswith('…'))
         good={'status':'disorder indicated','user_order':[{'relation':'overrides','lower':'a','higher':'b'}]}
         self.assertTrue(all(evaluate.score(good,{'status_in':['disorder indicated'],'inversion':True}).values()))
         bad={'status':'no disorder established','user_order':[]}

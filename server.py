@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.1'
+VERSION='1.4.2'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -57,6 +57,15 @@ def public_config():
 def clean(value,name,minlen=1,maxlen=6000):
     if not isinstance(value,str) or not minlen<=len(value.strip())<=maxlen: raise ValueError(f'{name} must contain {minlen}–{maxlen} characters.')
     return value.strip()
+def ai_text(value,name,minlen=10,maxlen=800):
+    # AI-generated display text (questions, follow-up): reject only if empty/too short (a real
+    # generation failure), but truncate rather than reject if too long, so a verbose model never
+    # fails the user's whole reasoning session. Cut at a word boundary and mark the elision.
+    if not isinstance(value,str) or len(value.strip())<minlen: raise ValueError(f'{name} was empty or too short. Retry.')
+    value=value.strip()
+    if len(value)>maxlen:
+        value=(value[:maxlen].rsplit(' ',1)[0].rstrip() or value[:maxlen])+'…'
+    return value
 def case_data(d):
     mode=d.get('mode','guided')
     if mode not in ('guided','independent'): raise ValueError('Invalid learning mode.')
@@ -138,19 +147,19 @@ def process(path,d):
         case=case_data(d)
         qs=[q for _,q in CORE]
         if case['mode']=='guided':
-            result=ai(Q_SCHEMA,'questions','Return exactly five short neutral Socratic questions, corresponding in order to facts, ends/goods, affected people and justice/duties, chosen means and alternatives, and strongest objection or missing fact. Tailor to this case, without answering it, without assuming an inversion or supplying moral conclusions. Ask only questions.',case)
+            result=ai(Q_SCHEMA,'questions','Return exactly five short neutral Socratic questions, corresponding in order to facts, ends/goods, affected people and justice/duties, chosen means and alternatives, and strongest objection or missing fact. Each question must be a single concise sentence. Tailor to this case, without answering it, without assuming an inversion or supplying moral conclusions. Ask only questions.',case)
             qs=result.get('questions',[])
             if len(qs)!=5: raise ValueError('AI did not return five questions. Retry.')
-            qs=[clean(q,'Question',10,800) for q in qs]
+            qs=[ai_text(q,'Question') for q in qs]
         return {'questions':qs,'token':sign({'time':time.time(),'case':digest(case),'questions':qs})}
     if path=='/api/followup':
         case=case_data(d); t=verify(d.get('token',''))
         if t['case']!=digest(case) or 'answer_hash' in t: raise ValueError('The case changed. Restart the questions.')
         a=get_answers(d,t['questions'])
         if case['mode']=='guided':
-            f=ai(FOLLOW_SCHEMA,'followup','Ask exactly one neutral, non-leading Socratic follow-up question about the most material gap or strongest plausible counterexample in these answers. If there is no material gap, ask what evidence would falsify their reasoning. Do not answer the case.',{'case':case,'questions':t['questions'],'answers':a})['question']
+            f=ai(FOLLOW_SCHEMA,'followup','Ask exactly one neutral, non-leading Socratic follow-up question about the most material gap or strongest plausible counterexample in these answers. If there is no material gap, ask what evidence would falsify their reasoning. Phrase it as a single concise sentence. Do not answer the case.',{'case':case,'questions':t['questions'],'answers':a})['question']
         else: f='What is the strongest reason a thoughtful critic might reject your conclusion, and how would you respond?'
-        f=clean(f,'Follow-up',10,800)
+        f=ai_text(f,'Follow-up')
         return {'question':f,'token':sign({'time':time.time(),'case':digest(case),'questions':t['questions'],'answer_hash':digest(a),'followup':f})}
     if path=='/api/assessment':
         case=case_data(d); t=verify(d.get('token',''))

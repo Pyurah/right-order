@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.4.2] - 2026-12-03
+
+### Changed
+- An AI-generated Socratic question or follow-up that exceeds the length ceiling is now
+  **truncated at a word boundary (with an ellipsis) instead of rejected**, so a verbose or
+  reasoning model can no longer fail the whole questions stage on length — the previous hard
+  cap produced intermittent "Follow-up must contain 10–N characters" errors. A near-empty
+  generation is still rejected (a genuine failure worth retrying). New `server.ai_text()`
+  helper applies this to the guided questions and the follow-up; user-entered fields keep
+  their strict `clean()` bounds.
+- The questions and follow-up prompts now ask for a single concise sentence, so truncation
+  rarely triggers and the questions read better.
+
+### Notes
+- Design rationale: the AI-generated question is scaffolding, not graded content, so it
+  degrades gracefully rather than erroring. This supersedes both simply removing the cap
+  (which would let a runaway model bloat the UI and the signed token/payloads) and relying on
+  the prompt alone (which models follow unreliably). 53 tests pass (adds a truncation-helper
+  unit test).
+
 ## [1.4.1] - 2026-12-03
 
 ### Fixed
