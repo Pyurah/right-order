@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1] - 2026-12-03
+
+### Fixed
+- `corpus.py`: `read_text()` now passes `encoding='utf-8'`, preventing a silent
+  `UnicodeDecodeError` on Windows where the default locale is cp1252. The corpus
+  cache was being written as UTF-8 (fixed in v1.0.0) but read back with the system
+  locale, causing the corpus to appear empty on every startup.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
