@@ -25,7 +25,7 @@
       "label": "Run All Tests",
       "type": "shell",
       "command": "python",
-      "args": ["-m", "unittest", "-v", "test_workflow", "test_production", "test_providers", "test_static"],
+      "args": ["-m", "unittest", "-v", "test_workflow", "test_production", "test_providers", "test_static", "test_logging"],
       "options": { "cwd": "${workspaceFolder}" },
       "group": { "kind": "test", "isDefault": true },
       "presentation": { "reveal": "always", "panel": "shared" },

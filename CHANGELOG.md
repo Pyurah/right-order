@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.2.0] - 2026-12-03
+
+### Added
+- Structured JSON logging (`logging_setup.py`, stdlib only — no new dependencies).
+  One JSON object per line to stderr, plus an optional rotating file when
+  `RIGHT_ORDER_LOG_FILE` is set; verbosity via `RIGHT_ORDER_LOG_LEVEL` (default
+  `INFO`). Per-request correlation IDs (via `contextvars`) are threaded through
+  the server and returned in error response bodies for support correlation.
+- Logged operational events: server start, corpus download/ready, each AI call
+  (stage, provider, model, latency, outcome), assessment status + retrieval
+  counts, rate-limit blocks, and request errors. Error-level AI and corpus events
+  carry `actionable` / `suggestion` / `severity_reason` fields for automated triage.
+- `test_logging.py` (5 tests, 37 → 42 total), including a **privacy regression
+  test** that drives a full mocked assessment with sentinel strings and asserts
+  none reach the logs.
+- `RIGHT_ORDER_LOG_LEVEL` and `RIGHT_ORDER_LOG_FILE` documented in `.env.example`
+  and a new README "Logging" section.
+
+### Changed
+- `production.py`: a SQLite lock timeout under heavy concurrent reservations now
+  logs and returns `503` (retryable) instead of a generic `500`. Rate-limit
+  blocks and request errors log the hashed, non-reversible client id (never the
+  raw IP) for abuse diagnosis. Preflight failures log at `CRITICAL` before raising.
+- `server.py`: lifecycle and corpus `print()`s replaced with structured logs. The
+  human-readable "Right Order: http://…" ready line is retained (VS Code's
+  `serverReadyAction` matches it). `VERSION` → `1.2.0`.
+
+### Privacy
+- Logs never contain case text, question answers, proposals, justifications, AI
+  prompt inputs, AI response bodies, retrieved passage text, or raw IP addresses.
+  This is enforced by design (callers pass only pre-approved fields) and guarded
+  by the `test_logging.py` privacy regression test.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
