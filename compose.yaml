@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RIGHT_ORDER_PRODUCTION: '1'
+      RIGHT_ORDER_DATA: /data
+      RIGHT_ORDER_TRUST_PROXY: '1'
+    volumes:
+      - corpus_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - '8000'
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/healthz",timeout=5)']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      RIGHT_ORDER_DOMAIN: ${RIGHT_ORDER_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  corpus_data:
+  caddy_data:
+  caddy_config:

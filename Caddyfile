@@ -1,0 +1,12 @@
+{$RIGHT_ORDER_DOMAIN} {
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 100KB
+    }
+    reverse_proxy app:8000 {
+        header_up X-Real-IP {remote_host}
+        transport http {
+            response_header_timeout 1260s
+        }
+    }
+}

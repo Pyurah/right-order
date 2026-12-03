@@ -1,0 +1,159 @@
+"""Server-selected AI transport. No credentials or endpoints come from visitors."""
+import json, os, urllib.request, urllib.error
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+LABELS = {'openai': 'OpenAI', 'openai-compatible': 'Generic OpenAI-compatible API', 'ollama': 'Ollama (self-hosted)'}
+
+@dataclass(frozen=True)
+class Provider:
+    kind: str
+    model: str
+    endpoint: str
+    key: str = ''
+    json_mode: str = 'json_schema'
+    token_field: str = 'max_tokens'
+    timeout: int = 110
+    context: int = 65536
+
+    @property
+    def ready(self):
+        return bool(self.model and self.endpoint and (self.kind != 'openai' or self.key))
+
+    @property
+    def label(self):
+        return LABELS[self.kind]
+
+
+def load_provider(env=None):
+    e = os.environ if env is None else env
+    kind = e.get('AI_PROVIDER', 'openai').strip().lower()
+    if kind not in LABELS:
+        raise ValueError('AI_PROVIDER must be openai, openai-compatible or ollama.')
+    timeout = int(e.get('AI_TIMEOUT_SECONDS', '110'))
+    if not 10 <= timeout <= 600:
+        raise ValueError('AI_TIMEOUT_SECONDS must be between 10 and 600.')
+    if kind == 'openai':
+        return Provider(kind, e.get('OPENAI_MODEL', 'gpt-5-mini').strip(), 'https://api.openai.com/v1/responses', e.get('OPENAI_API_KEY', '').strip(), timeout=timeout)
+    if kind == 'openai-compatible':
+        base = e.get('COMPATIBLE_BASE_URL', '').strip().rstrip('/')
+        model = e.get('COMPATIBLE_MODEL', '').strip()
+        key = e.get('COMPATIBLE_API_KEY', '').strip()
+        mode = e.get('COMPATIBLE_JSON_MODE', 'json_schema').strip()
+        field = e.get('COMPATIBLE_TOKEN_FIELD', 'max_tokens').strip()
+        if mode not in ('json_schema', 'json_object', 'prompt') or field not in ('max_tokens', 'max_completion_tokens'):
+            raise ValueError('Invalid compatible JSON mode or token-limit field.')
+        suffix = '/chat/completions'
+    else:
+        base = e.get('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').strip().rstrip('/')
+        model = e.get('OLLAMA_MODEL', '').strip()
+        key = e.get('OLLAMA_API_KEY', '').strip()
+        mode, field, suffix = 'json_schema', 'max_tokens', '/api/chat'
+    if base:
+        u = urlsplit(base)
+        if u.scheme not in ('http', 'https') or not u.hostname or u.username or u.password or u.query or u.fragment or base.endswith(suffix):
+            raise ValueError('Use a valid provider base URL without credentials, query, fragment or final API endpoint.')
+        if u.scheme == 'http' and key and u.hostname not in ('127.0.0.1', 'localhost', '::1'):
+            raise ValueError('A bearer-authenticated provider must use HTTPS.')
+    context = int(e.get('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
+    if context < 4096 or context > 262144:
+        raise ValueError('OLLAMA_NUM_CTX must be between 4096 and 262144.')
+    return Provider(kind, model, base + suffix if base else '', key, mode, field, timeout, context)
+
+
+def validate_schema(value, schema):
+    """Strictly validate the application's schema subset on every transport.
+
+    Fail closed if a new schema keyword/type is introduced without support.
+    """
+    if set(schema) - {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum'}:
+        raise ValueError('Unsupported local schema keyword.')
+    t = schema.get('type')
+    if t == 'string':
+        good = isinstance(value, str)
+    elif t == 'object':
+        good = isinstance(value, dict)
+    elif t == 'array':
+        good = isinstance(value, list)
+    else:
+        raise ValueError('Unsupported local schema type.')
+    if not good or ('enum' in schema and value not in schema['enum']):
+        raise ValueError('AI response failed schema validation. No result was accepted.')
+    if t == 'object':
+        props = schema['properties']
+        if not set(schema.get('required', [])) <= set(value) or (schema.get('additionalProperties') is False and set(value) - set(props)):
+            raise ValueError('AI response failed schema validation. No result was accepted.')
+        for k, v in value.items():
+            if k in props:
+                validate_schema(v, props[k])
+    elif t == 'array':
+        for v in value:
+            validate_schema(v, schema['items'])
+    return value
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # Prevent credentials or case data from crossing provider boundaries.
+
+
+def post_json(url, payload, key, timeout):
+    headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
+    if key:
+        headers['Authorization'] = 'Bearer ' + key
+    req = urllib.request.Request(url, data=json.dumps(payload, ensure_ascii=False).encode(), headers=headers)
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as response:
+            raw = response.read(4 * 1024 * 1024 + 1)
+        if len(raw) > 4 * 1024 * 1024:
+            raise ValueError('AI response exceeded the size limit.')
+        return json.loads(raw)
+    except urllib.error.HTTPError as e:
+        raise ValueError(f'AI provider returned HTTP {e.code}. Check the configured model, endpoint, credentials, structured-output support and quota.') from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ValueError('AI connection failed or timed out. Your answers remain on this page. Retry when ready.') from None
+    except (json.JSONDecodeError, UnicodeError):
+        raise ValueError('AI provider returned invalid JSON.') from None
+
+
+def generate(provider, schema, name, instructions, data):
+    if not provider.ready:
+        raise ValueError('Live AI is not configured. Ask the operator to configure a backend. The worked example remains available.')
+    budget = 10000 if name in ('assessment', 'review') else 2200
+    user = json.dumps(data, ensure_ascii=False)
+    if provider.kind == 'openai':
+        payload = {'model': provider.model, 'store': False, 'instructions': instructions, 'input': user, 'text': {'format': {'type': 'json_schema', 'name': name, 'strict': True, 'schema': schema}}, 'max_output_tokens': budget}
+    else:
+        # Also supply the schema in the system prompt for servers which support only JSON mode.
+        messages = [{'role': 'system', 'content': instructions + '\nReturn only a JSON object matching this schema exactly:\n' + json.dumps(schema, ensure_ascii=False)}, {'role': 'user', 'content': user}]
+        payload = {'model': provider.model, 'messages': messages, 'stream': False}
+        if provider.kind == 'ollama':
+            payload.update(format=schema, options={'num_predict': budget, 'num_ctx': provider.context, 'temperature': 0})
+        else:
+            payload[provider.token_field] = budget
+            if provider.json_mode == 'json_schema':
+                payload['response_format'] = {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}
+            elif provider.json_mode == 'json_object':
+                payload['response_format'] = {'type': 'json_object'}
+    raw = post_json(provider.endpoint, payload, provider.key, provider.timeout)
+    try:
+        if provider.kind == 'openai':
+            if raw.get('status') != 'completed':
+                raise ValueError('AI did not complete its response. No result was accepted.')
+            parts = [c for item in raw.get('output', []) for c in item.get('content', [])]
+            if any(c.get('type') == 'refusal' for c in parts):
+                raise ValueError('AI declined the request. No result was accepted.')
+            content = ''.join(c['text'] for c in parts if c.get('type') == 'output_text')
+        elif provider.kind == 'ollama':
+            if raw.get('done') is not True or raw.get('done_reason') not in ('stop', None):
+                raise ValueError('Ollama did not complete its response. No result was accepted.')
+            content = raw['message']['content']
+        else:
+            choice = raw['choices'][0]
+            if choice.get('finish_reason') != 'stop' or choice['message'].get('refusal') or choice['message'].get('tool_calls'):
+                raise ValueError('AI declined or did not complete its response. No result was accepted.')
+            content = choice['message']['content']
+        result = json.loads(content)
+    except (KeyError, TypeError, IndexError, AttributeError, json.JSONDecodeError):
+        raise ValueError('AI returned an invalid structured response. No result was accepted.') from None
+    return validate_schema(result, schema)

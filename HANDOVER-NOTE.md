@@ -1,0 +1,7 @@
+# Covering note for the developer
+
+Please use this updated Right Order package in place of the previous OpenAI-only ZIP. Right Order is the Realist Guild's AI-assisted educational application for understanding and applying the objective hierarchy of goods through classical realist reasoning, Socratic questioning, independent judgment, visual analysis and collective examination on Discord.
+
+The application now supports three selectable AI backends: direct OpenAI, a generic OpenAI-compatible API (hosted or local), and native Ollama for self-hosted models. The same philosophical framework, source retrieval, review process and safeguards apply to each. The provider is selected in server configuration and can be changed without rewriting the application. Users need no API key or AI subscription.
+
+Please start with README.md and .env.example. Configure the chosen backend, build and verify the philosophical corpus, configure the domain and private Discord destination, run the supplied tests and live model evaluation, and deploy once the launch checks pass. Estimate operating costs and hardware requirements for the selected model. Keep credentials server-side and do not expose a private inference server publicly. The 33 automated tests passed with simulated model responses; live provider compatibility, corpus downloads, philosophical assessments, browser and public deployment checks still need verification on the deployment environment. Please flag any issues before release.
