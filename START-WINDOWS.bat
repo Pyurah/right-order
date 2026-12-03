@@ -25,6 +25,17 @@ pause
 exit /b 1
 
 :have_python
+
+:: Pull latest code if git is available
+where git >nul 2>nul
+if not errorlevel 1 (
+  echo Checking for updates...
+  git pull --ff-only --quiet 2>nul
+  if errorlevel 1 (
+    echo Could not update automatically. Visit https://github.com/Pyurah/right-order
+  )
+)
+
 echo Checking requirements...
 %PYTHON% -m pip install -r requirements.txt -q --disable-pip-version-check
 if errorlevel 1 (

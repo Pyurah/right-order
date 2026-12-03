@@ -26,6 +26,12 @@ if ! command -v python3 &>/dev/null; then
   exit 1
 fi
 
+# Pull latest code if git is available
+if command -v git &>/dev/null && git rev-parse --is-inside-work-tree &>/dev/null 2>&1; then
+  echo "Checking for updates..."
+  git pull --ff-only --quiet 2>/dev/null || echo "Could not update automatically. Visit https://github.com/Pyurah/right-order"
+fi
+
 echo "Checking requirements..."
 python3 -m pip install -r requirements.txt -q --disable-pip-version-check
 if [ $? -ne 0 ]; then

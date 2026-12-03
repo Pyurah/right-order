@@ -15,6 +15,7 @@ def _load_dotenv():
         k,_,v=ln.partition('='); k=k.strip(); v=v.strip().strip('"').strip("'")
         if k and k not in os.environ: os.environ[k]=v
 _load_dotenv()
+VERSION='1.0.3'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -39,7 +40,7 @@ def ai(schema, name, instruction, data):
     finally: LIMIT.release()
 def public_config():
     status=corpus.status()
-    return {'live':PROVIDER.ready and status['available']>=5,'provider':PROVIDER.label if PROVIDER.ready else None,'model':PROVIDER.model if PROVIDER.ready else None,'discord':DISCORD,'knowledge':KB,'corpus':status}
+    return {'live':PROVIDER.ready and status['available']>=5,'version':VERSION,'provider':PROVIDER.label if PROVIDER.ready else None,'model':PROVIDER.model if PROVIDER.ready else None,'discord':DISCORD,'knowledge':KB,'corpus':status}
 def clean(value,name,minlen=1,maxlen=6000):
     if not isinstance(value,str) or not minlen<=len(value.strip())<=maxlen: raise ValueError(f'{name} must contain {minlen}–{maxlen} characters.')
     return value.strip()
@@ -147,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(401);self.send_header('WWW-Authenticate','Basic realm="Right Order"');self.end_headers();return False
     def reply(self,status,data,mime='application/json; charset=utf-8'):
         b=json.dumps(data,ensure_ascii=False).encode() if mime.startswith('application/json') else data
-        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");self.end_headers();self.wfile.write(b)
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");self.end_headers();self.wfile.write(b)
     def do_GET(self):
         if not self.authorized():return
         path=urlparse(self.path).path

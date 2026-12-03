@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.3] - 2026-12-03
+
+### Added
+- In-app update notification: on startup the app queries the GitHub tags API
+  (`api.github.com/repos/Pyurah/right-order/tags`) and shows an amber banner with
+  a link to the release notes if a newer version is available. Fails silently when
+  offline. Version is displayed in the About screen.
+- Launcher auto-update: `START-WINDOWS.bat` and `start.sh` now run `git pull
+  --ff-only` before installing requirements if git is available, so code and any
+  new dependencies are updated before the server starts.
+
+### Changed
+- CSP `connect-src` extended to include `https://api.github.com` in both
+  `server.py` and `production.py` to allow the in-app version check.
+- `server.py` and `production.py`: expose `version` field in `/api/config`.
+
 ## [1.0.2] - 2026-12-03
 
 ### Added

@@ -13,7 +13,7 @@ PER_IP=int(os.environ.get('RIGHT_ORDER_PER_IP_DAILY','15'))
 if os.environ.get('RIGHT_ORDER_PRODUCTION')=='1':
     if not server.PROVIDER.ready or len(os.environ.get('RIGHT_ORDER_SECRET',''))<32 or urlparse(ORIGIN).scheme!='https' or not urlparse(ORIGIN).hostname or not server.DISCORD:raise RuntimeError('Configure the selected AI provider, secret (32+ characters), HTTPS origin and Guild Discord URL before deployment.')
     if corpus.status()['available']<5:raise RuntimeError('Build the primary-text corpus before deployment.')
-HEADERS=[('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"),('Permissions-Policy','camera=(), microphone=(), geolocation=()')]
+HEADERS=[('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"),('Permissions-Policy','camera=(), microphone=(), geolocation=()')]
 ASSETS={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
 
 def reserve(ip,cost):
