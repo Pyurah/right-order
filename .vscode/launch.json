@@ -9,7 +9,12 @@
       "cwd": "${workspaceFolder}",
       "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
-      "justMyCode": true
+      "justMyCode": true,
+      "env": { "RIGHT_ORDER_NO_BROWSER": "1" },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Right Order: (http://\\S+)"
+      }
     },
     {
       "name": "Debug Right Order",
@@ -20,9 +25,10 @@
       "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
       "justMyCode": true,
-      "args": [],
-      "env": {
-        "RIGHT_ORDER_NO_BROWSER": "1"
+      "env": { "RIGHT_ORDER_NO_BROWSER": "1" },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Right Order: (http://\\S+)"
       }
     },
     {
@@ -34,8 +40,10 @@
       "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
       "justMyCode": false,
-      "env": {
-        "RIGHT_ORDER_NO_BROWSER": "1"
+      "env": { "RIGHT_ORDER_NO_BROWSER": "1" },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Right Order: (http://\\S+)"
       }
     },
     {
@@ -79,13 +87,6 @@
       "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
       "justMyCode": true
-    }
-  ],
-  "compounds": [
-    {
-      "name": "Run + Open Browser",
-      "configurations": ["Run Right Order"],
-      "stopAll": true
     }
   ]
 }
