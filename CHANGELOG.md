@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.4] - 2026-12-03
+
+### Fixed
+- **Pin `temperature: 0` on the openai-compatible path.** It was the only backend that never set
+  a sampling temperature, so it inherited the model server's chat default (e.g. 1.0 in the Hermes
+  preset). High-temperature decoding on a structured, grounded task produces inconsistent output —
+  diagram edges naming a good slightly differently from the `goods` list ("AI diagram contains an
+  invalid relationship"), over-long Socratic questions, and rambling that truncates the assessment.
+  Pinning greedy decoding (matching what the Ollama path already did) makes the structured output
+  far more consistent and is the common remedy for the intermittent final-step failures. The
+  OpenAI direct (Responses API) path is unchanged.
+
+### Notes
+- Pair this with a lower model **reasoning effort** for the best result: fewer thinking tokens plus
+  deterministic decoding make assessments both reliable and faster. 56 tests pass.
+
 ## [1.4.3] - 2026-12-03
 
 ### Changed

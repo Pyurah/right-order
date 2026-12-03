@@ -80,6 +80,15 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=response(kind)) as post:
                 p=self.config(kind,AI_STREAM='0');self.assertEqual(self.call(p),VALUE)
                 self.assertFalse(post.call_args.args[1]['stream'])
+    def test_temperature_pinned_for_structured_output(self):
+        # openai-compatible must send temperature 0 (do not inherit the server's chat default)
+        with patch.object(providers,'post_json',return_value=response('openai-compatible')) as post:
+            self.call(self.config('openai-compatible',AI_STREAM='0'))
+            self.assertEqual(post.call_args.args[1]['temperature'],0)
+        # ollama pins it in options
+        with patch.object(providers,'post_json',return_value=response('ollama')) as post:
+            self.call(self.config('ollama',AI_STREAM='0'))
+            self.assertEqual(post.call_args.args[1]['options']['temperature'],0)
     def test_generic_modes_and_token_field(self):
         for mode in ('json_object','prompt'):
             with self.subTest(mode=mode):

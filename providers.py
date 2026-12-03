@@ -239,6 +239,7 @@ def generate(provider, schema, name, instructions, data):
             payload.update(format=schema, options={'num_predict': budget, 'num_ctx': provider.context, 'temperature': 0})
         else:
             payload[provider.token_field] = budget
+            payload['temperature'] = 0  # Structured, grounded task: pin greedy decoding for consistent names/lengths rather than inherit the server's chat default.
             if provider.json_mode == 'json_schema':
                 payload['response_format'] = {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}
             elif provider.json_mode == 'json_object':
