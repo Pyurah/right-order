@@ -36,8 +36,9 @@ dead time.
 - ⬜ **2.1 Persist & resume** — survive a refresh/accidental navigation mid-flow (sessionStorage or
   server-side draft), so a 10-minute investment is not lost. Would also enable per-step
   back/forward within the flow and deep-linkable screens.
-- ⬜ **2.2 Reflective wait state** — during the ~90s two-call assessment, re-show the user's own
-  reasoning for review instead of a bare spinner (turn dead time into on-intent reflection).
+- ✅ **2.2 Reflective wait state** — the ~90s assessment now shows a waiting screen that re-presents
+  the user's own reasoning to reread, with the staged progress notice; success → result, error/cancel
+  → a "Back to my judgment" retry. *(shipped v1.8.0)*
 - ⬜ **2.3 Input-friction copy** — warmer, guiding validation messages (replace mechanical
   "must contain 30–6000 characters").
 

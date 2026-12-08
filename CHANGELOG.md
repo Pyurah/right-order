@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.0] - 2026-12-08
+
+### Added
+- **Reflective wait state** (roadmap 2.2). The ~90-second assessment (two model passes) previously
+  left the disabled judgment form behind a spinner. The flow now shows a dedicated waiting screen
+  that re-presents the user's own reasoning — case, answers, challenge, proposal, justification — to
+  reread while the analysis runs, reinforcing the "form your judgment first" method. On success it is
+  replaced by the result; on error or cancel the staged progress notice explains and a re-enabled
+  "Back to my judgment" button allows a retry.
+
 ## [1.7.3] - 2026-12-08
 
 ### Fixed
