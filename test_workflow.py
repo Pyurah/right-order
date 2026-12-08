@@ -100,6 +100,19 @@ class Tests(unittest.TestCase):
         self.result['principles']=[{'id':'A47','application':'x'}]
         self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the fair the lawful just'}]
         with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
+    def test_unknown_principle_id_is_dropped_not_fatal(self):
+        # Model invents/varies a principle id among several: drop it, keep the valid grounded one.
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'},{'id':'INVENTED99','application':'y'}]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]
+        out=server.assess_validate(self.result,passages)
+        ids=[p['id'] for p in out['principles']]
+        self.assertIn('A47',ids); self.assertNotIn('INVENTED99',ids)  # unknown id dropped, assessment survives
+    def test_all_principle_ids_invalid_rejected(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'INVENTED99','application':'y'}]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the just is the lawful'}]
+        with self.assertRaises(ValueError): server.assess_validate(self.result,passages)  # nothing valid left
     def test_fabricated_quote_still_rejected(self):
         passages=self._cite_passages('The just is the lawful and the fair.')
         self.result['principles']=[{'id':'A47','application':'x'}]

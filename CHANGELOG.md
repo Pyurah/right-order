@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.3] - 2026-12-08
+
+### Fixed
+- **An invented principle ID no longer discards a whole assessment.** The model occasionally
+  cites a principle `id` (or evidence `principle_id`) outside the 21 knowledge-base IDs — a
+  single bad entry among a dozen valid ones was failing strict enum validation and throwing away
+  the entire (expensive, ~90s) assessment with `$.principles[N].id: value is not one of the 21
+  allowed options`. Those enum constraints were post-hoc only (gateways that harmonize to another
+  backend drop `json_schema`, so the constraint never reaches the model anyway). Unknown principle
+  IDs are now **dropped** rather than fatal, mirroring the 1.4.7 ungrounded-principle behavior.
+  The anti-fabrication guarantees are unchanged: evidence `passage_id` must still be a genuinely
+  retrieved passage (strict), anchors must still be verbatim, and **every principle shown must
+  still be grounded in a retrieved passage** — so no fabricated reference can survive, and an
+  assessment with no valid grounded principle is still rejected.
+
 ## [1.5.2] - 2026-12-08
 
 ### Changed
