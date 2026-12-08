@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.0] - 2026-12-08
+
+### Added
+- **Persist & resume** (roadmap 2.1). The reasoning flow is now saved to `sessionStorage` on every
+  render, so an accidental refresh or navigation no longer discards a 10-minute investment — the app
+  reopens on the same step (case, a specific question, challenge, judgment, or the finished analysis)
+  with every answer intact. Storage is session-scoped: it persists across refreshes on the device and
+  clears when the tab closes; it is never written to `localStorage`. The About screen's privacy note
+  is updated to describe this. (Per-step browser back/forward within the flow and deep-linkable screen
+  URLs remain future work; the flow is still a single history boundary.)
+
 ## [1.8.0] - 2026-12-08
 
 ### Added

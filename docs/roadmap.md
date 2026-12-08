@@ -33,9 +33,10 @@ dead time.
 - ✅ **2.0 Browser back/forward** — History API integration so Back/Forward moves between top-level
   pages; the reasoning flow is a single history boundary (Back exits it; in-page Back buttons step
   within). *(shipped v1.7.0)* Follow-up: per-step history + deep-linking ties into 2.1 below.
-- ⬜ **2.1 Persist & resume** — survive a refresh/accidental navigation mid-flow (sessionStorage or
-  server-side draft), so a 10-minute investment is not lost. Would also enable per-step
-  back/forward within the flow and deep-linkable screens.
+- ✅ **2.1 Persist & resume** — the flow is saved to `sessionStorage` on every render and restored on
+  load, so a refresh/accidental navigation resumes on the same step with answers intact (clears on tab
+  close; never `localStorage`). *(shipped v1.9.0)* Remaining future work: per-step browser
+  back/forward within the flow and deep-linkable screen URLs (the flow is still one history boundary).
 - ✅ **2.2 Reflective wait state** — the ~90s assessment now shows a waiting screen that re-presents
   the user's own reasoning to reread, with the staged progress notice; success → result, error/cancel
   → a "Back to my judgment" retry. *(shipped v1.8.0)*
