@@ -46,12 +46,13 @@ dead time.
 ## Phase 3 — Comprehension
 The conceptual core (the relationship diagrams, the four tenets) is used before it is explained.
 
-- ⬜ **3.1 Diagram legibility** — a short inline explanation/example of the serves/overrides graph for
-  first-time readers, beyond the one-line legend.
-- ⬜ **3.2 Tenets inline context** — brief inline gloss of RG1–RG4 where the assessment uses them, not
-  only on the Principles screen.
-- ⬜ **3.3 Progressive vocabulary disclosure** — introduce domain terms as earned scaffolding across the
-  flow rather than all at once.
+- ✅ **3.1 Diagram legibility** — a "How to read these relationships" key on the result page explains
+  each edge type (serves/supports/constrained by/in tension with/overrides/undetermined) in plain
+  language. *(shipped v1.10.0)*
+- ✅ **3.2 Tenets inline context** — each tenet (RG1–RG4) now shows its knowledge-base definition
+  inline, above the case-specific analysis. *(shipped v1.10.0)*
+- ✅ **3.3 Progressive vocabulary disclosure** — met in combination: plain on-ramp (1.2) front, terms
+  introduced with inline glosses where encountered (3.1, 3.2). No separate change needed.
 
 ## Phase 4 — Polish & accessibility
 - ✅ **4.1 Define `.callout`** — the base `.callout` class had no CSS rule; only `.callout.warning`

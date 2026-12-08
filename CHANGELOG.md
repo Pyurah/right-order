@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.10.0] - 2026-12-08
+
+### Added
+- **Comprehension aids on the result page** (roadmap 3.1, 3.2). The goods/relationships panel now
+  has a "How to read these relationships" key explaining each edge type in plain language (serves,
+  supports, constrained by, in tension with, overrides, undetermined), so the diagram is legible to
+  newcomers. Each of the four tenets (RG1–RG4) now shows its short definition from the knowledge base
+  inline, above the case-specific analysis, so the vocabulary is explained where it is used. Together
+  with the plain on-ramp (1.2), this delivers progressive vocabulary disclosure (3.3): plain framing
+  up front, terms introduced with glosses where encountered.
+
 ## [1.9.0] - 2026-12-08
 
 ### Added
