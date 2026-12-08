@@ -59,10 +59,12 @@ The conceptual core (the relationship diagrams, the four tenets) is used before 
   was styled. Added a base rule (mirroring `.note`), `.callout.warning` override preserved, with a
   static-test guard. *(shipped v1.7.3)*
 - ⬜ **4.2 Mobile validation** — verify the long textareas + multi-step flow on real mobile; tune.
+  *(operator launch check — needs a real device; cannot be validated in the build environment)*
 - ⬜ **4.3 Empty / loading / offline states** — tighten the "Connecting…" status, offline fallback, and
   first-run (corpus still indexing) messaging.
-- ⬜ **4.4 Accessibility pass** — keyboard + assistive-tech review per the launch checks in README.md
-  (run `test_browser.py` once browser access is available).
+- 🔄 **4.4 Accessibility pass** — focus moves to `#main` on each screen change so AT announces new
+  content *(shipped v1.10.1)*; full keyboard + assistive-tech review remains an operator launch check
+  (needs a real browser; `test_browser.py` is blocked in the build environment).
 
 ---
 

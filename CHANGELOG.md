@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.1] - 2026-12-08
+
+### Changed
+- **Accessibility: focus management on screen change** (roadmap 4.4, partial). Each view swap now
+  moves keyboard focus to the main region (`#main`, `tabindex="-1"`), so assistive technology
+  announces the new screen instead of the single-page swap happening silently. Full keyboard/screen-
+  reader and mobile-device validation (roadmap 4.2, 4.4) remain operator launch checks — they need a
+  real browser/device, which the build environment cannot run.
+
 ## [1.10.0] - 2026-12-08
 
 ### Added
