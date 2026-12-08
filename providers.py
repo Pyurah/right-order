@@ -1,7 +1,17 @@
 """Server-selected AI transport. No credentials or endpoints come from visitors."""
-import codecs, json, os, urllib.request, urllib.error
+import codecs, ipaddress, json, os, urllib.request, urllib.error
 from dataclasses import dataclass
 from urllib.parse import urlsplit
+
+
+def _is_private_host(hostname: str) -> bool:
+    """Return True for loopback and RFC 1918 / ULA addresses (safe for HTTP bearer auth)."""
+    if hostname in ('localhost', '::1'):
+        return True
+    try:
+        return ipaddress.ip_address(hostname).is_private
+    except ValueError:
+        return False
 
 LABELS = {'openai': 'OpenAI', 'openai-compatible': 'Generic OpenAI-compatible API', 'ollama': 'Ollama (self-hosted)'}
 
@@ -65,8 +75,8 @@ def load_provider(env=None, prefix=''):
         u = urlsplit(base)
         if u.scheme not in ('http', 'https') or not u.hostname or u.username or u.password or u.query or u.fragment or base.endswith(suffix):
             raise ValueError('Use a valid provider base URL without credentials, query, fragment or final API endpoint.')
-        if u.scheme == 'http' and key and u.hostname not in ('127.0.0.1', 'localhost', '::1'):
-            raise ValueError('A bearer-authenticated provider must use HTTPS.')
+        if u.scheme == 'http' and key and not _is_private_host(u.hostname):
+            raise ValueError('A bearer-authenticated provider on a public host must use HTTPS.')
     context = int(g('OLLAMA_NUM_CTX', '65536')) if kind == 'ollama' else 65536
     if context < 4096 or context > 262144:
         raise ValueError('OLLAMA_NUM_CTX must be between 4096 and 262144.')
@@ -88,34 +98,95 @@ def load_reviewer(env=None):
     return reviewer
 
 
-def validate_schema(value, schema):
+def _extract_json(content):
+    """Parse a JSON object from model output that may be wrapped in prose or markdown fences.
+
+    Some OpenAI-compatible gateways (notably multiplexing proxies that harmonize to a
+    different backend) silently drop the response_format/json_schema constraint, so the
+    model replies with the object wrapped in a ```json fence or preceded by a preamble.
+    We first try a strict parse; failing that, we slice from the first '{' to its matching
+    close brace (tracking string literals and escapes so braces inside strings don't fool
+    the scan) and parse that. Raises ValueError if no valid object can be recovered.
+    """
+    text = content.strip()
+    try:
+        return json.loads(text)
+    except (ValueError, TypeError):
+        pass
+    start = text.find('{')
+    if start == -1:
+        raise ValueError('AI returned an invalid structured response. No result was accepted.')
+    depth = 0
+    in_string = False
+    escaped = False
+    for i in range(start, len(text)):
+        c = text[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif c == '\\':
+                escaped = True
+            elif c == '"':
+                in_string = False
+            continue
+        if c == '"':
+            in_string = True
+        elif c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(text[start:i + 1])
+                except (ValueError, TypeError):
+                    break
+    raise ValueError('AI returned an invalid structured response. No result was accepted.')
+
+
+class SchemaError(ValueError):
+    """Structured-output validation failure.
+
+    The message names the offending JSON path and the KIND of mismatch (missing/unexpected keys,
+    wrong type, disallowed enum). It is STRUCTURAL metadata only — never model-generated values
+    or case content — so it is safe to log for the operator to debug. Callers surface the generic
+    USER_MESSAGE to end users instead of this detail.
+    """
+    USER_MESSAGE = 'AI response failed schema validation. No result was accepted.'
+
+
+def validate_schema(value, schema, path='$'):
     """Strictly validate the application's schema subset on every transport.
 
-    Fail closed if a new schema keyword/type is introduced without support.
+    Fail closed if a new schema keyword/type is introduced without support. On a mismatch, raise
+    SchemaError whose message pinpoints the JSON path and the kind of violation (structural only).
     """
     if set(schema) - {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum'}:
         raise ValueError('Unsupported local schema keyword.')
     t = schema.get('type')
-    if t == 'string':
-        good = isinstance(value, str)
-    elif t == 'object':
-        good = isinstance(value, dict)
-    elif t == 'array':
-        good = isinstance(value, list)
-    else:
+    expected = {'string': str, 'object': dict, 'array': list}.get(t)
+    if expected is None:
         raise ValueError('Unsupported local schema type.')
-    if not good or ('enum' in schema and value not in schema['enum']):
-        raise ValueError('AI response failed schema validation. No result was accepted.')
+    # bool is a subclass of int but must never satisfy string/object/array; isinstance already
+    # rejects it here, so a plain isinstance check is sufficient and matches the prior semantics.
+    if not isinstance(value, expected):
+        raise SchemaError(f'{path}: expected {t}, received {type(value).__name__}')
+    if 'enum' in schema and value not in schema['enum']:
+        raise SchemaError(f'{path}: value is not one of the {len(schema["enum"])} allowed options')
     if t == 'object':
         props = schema['properties']
-        if not set(schema.get('required', [])) <= set(value) or (schema.get('additionalProperties') is False and set(value) - set(props)):
-            raise ValueError('AI response failed schema validation. No result was accepted.')
+        missing = set(schema.get('required', [])) - set(value)
+        if missing:
+            raise SchemaError(f'{path}: missing required key(s) {sorted(missing)}')
+        if schema.get('additionalProperties') is False:
+            extra = set(value) - set(props)
+            if extra:
+                raise SchemaError(f'{path}: unexpected key(s) {sorted(extra)}')
         for k, v in value.items():
             if k in props:
-                validate_schema(v, props[k])
+                validate_schema(v, props[k], f'{path}.{k}')
     elif t == 'array':
-        for v in value:
-            validate_schema(v, schema['items'])
+        for i, v in enumerate(value):
+            validate_schema(v, schema['items'], f'{path}[{i}]')
     return value
 
 
@@ -246,11 +317,7 @@ def generate(provider, schema, name, instructions, data):
                 payload['response_format'] = {'type': 'json_object'}
     if provider.kind != 'openai' and provider.stream:
         content = stream_content(provider, payload)
-        try:
-            result = json.loads(content)
-        except (ValueError, TypeError):
-            raise ValueError('AI returned an invalid structured response. No result was accepted.') from None
-        return validate_schema(result, schema)
+        return validate_schema(_extract_json(content), schema)
     raw = post_json(provider.endpoint, payload, provider.key, provider.timeout)
     try:
         if provider.kind == 'openai':
@@ -269,7 +336,7 @@ def generate(provider, schema, name, instructions, data):
             if choice.get('finish_reason') != 'stop' or choice['message'].get('refusal') or choice['message'].get('tool_calls'):
                 raise ValueError('AI declined or did not complete its response. No result was accepted.')
             content = choice['message']['content']
-        result = json.loads(content)
+        result = _extract_json(content)
     except (KeyError, TypeError, IndexError, AttributeError, json.JSONDecodeError):
         raise ValueError('AI returned an invalid structured response. No result was accepted.') from None
     return validate_schema(result, schema)

@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.4.7'
+VERSION='1.5.2'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)
@@ -49,6 +49,8 @@ def ai(schema, name, instruction, data, provider=None):
         return result
     except ValueError as e:
         logging_setup.ai_error(LOG,'ai.call',actionable=True,suggestion='Check provider endpoint, model, credentials, quota and structured-output support.',severity_reason='A live AI call failed; no assessment could be produced for this request.',stage=name,provider=provider.kind,model=provider.model,latency_ms=round((time.time()-start)*1000),outcome='error',error=str(e))
+        # A schema mismatch logs the precise JSON path above; the user sees only the generic message.
+        if isinstance(e,providers.SchemaError): raise ValueError(providers.SchemaError.USER_MESSAGE) from None
         raise
     finally: LIMIT.release()
 def public_config():
@@ -58,12 +60,17 @@ def clean(value,name,minlen=1,maxlen=6000):
     if not isinstance(value,str) or not minlen<=len(value.strip())<=maxlen: raise ValueError(f'{name} must contain {minlen}–{maxlen} characters.')
     return value.strip()
 def _norm(s):
-    # Conservative normalization for verbatim-anchor matching: drop the stray replacement char,
-    # unify smart quotes/dashes/ellipsis, collapse whitespace and casefold. Preserves word
-    # identity and order, so a fabricated quote still fails — only formatting differs.
+    # Conservative normalization for verbatim-anchor matching. Drop the stray replacement char,
+    # then neutralize ALL punctuation and whitespace differences by turning every non-word,
+    # non-space character (smart/straight quotes, dashes, commas, periods, colons, parentheses,
+    # ellipsis, …) into a space, collapsing runs of whitespace, and casefolding. This forgives
+    # only FORMATTING: word identity and order are preserved, so the quoted words must still
+    # appear contiguously and in order in the source — a fabricated or paraphrased quote (wrong,
+    # invented, reordered or omitted words) still fails. The common real-quote rejection this
+    # fixes is punctuation the model drops or adds inside the phrase (e.g. the model's
+    # "the just then is the lawful" vs the source's "the just, then, is the lawful").
     s=s.replace('�','')
-    for a,b in (('’',"'"),('‘',"'"),('“','"'),('”','"'),('—','-'),('–','-'),('…','...')):
-        s=s.replace(a,b)
+    s=re.sub(r'[^\w\s]+',' ',s)
     return re.sub(r'\s+',' ',s).strip().casefold()
 def ai_text(value,name,minlen=10,maxlen=800):
     # AI-generated display text (questions, follow-up): reject only if empty/too short (a real

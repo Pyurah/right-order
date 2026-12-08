@@ -85,6 +85,21 @@ class Tests(unittest.TestCase):
             {'passage_id':'P0','principle_id':'RG4','application':'Extra grounding.','anchor':'the unjust is the unlawful'},  # principle not in the listed set is allowed
         ]
         self.assertEqual(server.assess_validate(self.result,passages)['status'],self.result['status'])
+    def test_citation_tolerates_internal_punctuation(self):
+        # Model drops/alters punctuation inside an otherwise verbatim phrase: still a valid locator.
+        passages=self._cite_passages('Justice, then — the lawful and fair (as Aristotle holds): is a mean.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[
+            {'passage_id':'P0','principle_id':'A47','application':'Order to the just.','anchor':'then the lawful and fair'},
+            {'passage_id':'P0','principle_id':'RG4','application':'Mean.','anchor':'as Aristotle holds is a mean'},
+        ]
+        self.assertEqual(server.assess_validate(self.result,passages)['status'],self.result['status'])
+    def test_reordered_quote_still_rejected(self):
+        # Same words, WRONG order, must still fail — punctuation-insensitivity does not forgive this.
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[{'passage_id':'P0','principle_id':'A47','application':'x','anchor':'the fair the lawful just'}]
+        with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
     def test_fabricated_quote_still_rejected(self):
         passages=self._cite_passages('The just is the lawful and the fair.')
         self.result['principles']=[{'id':'A47','application':'x'}]

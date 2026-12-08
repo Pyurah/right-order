@@ -13,10 +13,11 @@ def response(kind, value=VALUE):
     if kind=='ollama':return {'done':True,'done_reason':'stop','message':{'content':s}}
     return {'choices':[{'finish_reason':'stop','message':{'content':s}}]}
 
-def stream_bytes(kind, value=VALUE, finish='stop', refusal=False):
+def stream_bytes(kind, value=VALUE, finish='stop', refusal=False, raw=None):
     """Wire-format streamed body: NDJSON for ollama, SSE for openai-compatible.
-    Splits the JSON content into two deltas to exercise accumulation."""
-    s=json.dumps(value); mid=len(s)//2; a,b=s[:mid],s[mid:]
+    Splits the JSON content into two deltas to exercise accumulation.
+    Pass raw to stream an arbitrary content string (e.g. fenced JSON) instead of value."""
+    s=raw if raw is not None else json.dumps(value); mid=len(s)//2; a,b=s[:mid],s[mid:]
     if kind=='ollama':
         lines=[json.dumps({'message':{'content':a},'done':False}),
                json.dumps({'message':{'content':b},'done':False}),
@@ -80,6 +81,26 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=response(kind)) as post:
                 p=self.config(kind,AI_STREAM='0');self.assertEqual(self.call(p),VALUE)
                 self.assertFalse(post.call_args.args[1]['stream'])
+    def test_extract_json_tolerates_fences_and_prose(self):
+        # Proxies that drop response_format make the model wrap JSON in markdown or prose.
+        obj={'question':'Is the end {the good} ordered rightly? Say "yes".'}  # braces + quotes inside a value
+        s=json.dumps(obj)
+        for label,wrapped in (('bare',s),
+                              ('fenced','```json\n'+s+'\n```'),
+                              ('preamble','Here is the assessment:\n'+s),
+                              ('fenced+trailing','```\n'+s+'\n```\nLet me know if you need changes.')):
+            with self.subTest(case=label):
+                self.assertEqual(providers._extract_json(wrapped),obj)
+    def test_extract_json_rejects_unrecoverable(self):
+        for bad in ('','no json here','{"unterminated": '):
+            with self.subTest(text=bad):
+                with self.assertRaises(ValueError):providers._extract_json(bad)
+    def test_streaming_recovers_fenced_json(self):
+        # The whole streamed body is one fenced blob split across deltas by stream_bytes.
+        fenced='```json\n'+json.dumps(VALUE)+'\n```'
+        for kind in ('openai-compatible','ollama'):
+            with self.subTest(kind=kind),streamed(stream_bytes(kind,raw=fenced)):
+                self.assertEqual(self.call(self.config(kind)),VALUE)
     def test_temperature_pinned_for_structured_output(self):
         # openai-compatible must send temperature 0 (do not inherit the server's chat default)
         with patch.object(providers,'post_json',return_value=response('openai-compatible')) as post:
@@ -102,6 +123,17 @@ class ProviderTests(unittest.TestCase):
             for invalid in ({},{'question':3},{'question':'valid','extra':'unwanted'}):
                 with self.subTest(kind=kind,invalid=invalid),patch.object(providers,'post_json',return_value=response(kind,invalid)):
                     with self.assertRaises(ValueError):self.call(self.config(kind,AI_STREAM='0'))
+    def test_schema_error_pinpoints_path(self):
+        # Structural diagnostic: names the JSON path + kind of violation, no model values leaked.
+        with self.assertRaises(providers.SchemaError) as c:
+            providers.validate_schema({'questions':['ok',5]},server.Q_SCHEMA)
+        self.assertIn('$.questions[1]',str(c.exception));self.assertIn('expected string',str(c.exception))
+        with self.assertRaises(providers.SchemaError) as c:
+            providers.validate_schema({},server.FOLLOW_SCHEMA)
+        self.assertIn('missing required key',str(c.exception));self.assertIn('question',str(c.exception))
+        with self.assertRaises(providers.SchemaError) as c:
+            providers.validate_schema({'question':'q','extra':'x'},server.FOLLOW_SCHEMA)
+        self.assertIn('unexpected key',str(c.exception));self.assertIn('extra',str(c.exception))
     def test_truncation_and_refusal(self):
         for kind,raw in [('openai',{'status':'incomplete'}),('openai',{'status':'completed','output':[{'content':[{'type':'refusal'}]}]}),('openai-compatible',{'choices':[{'finish_reason':'length','message':{'content':json.dumps(VALUE)}}]}),('ollama',{'done':True,'done_reason':'length','message':{'content':json.dumps(VALUE)}})]:
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=raw):

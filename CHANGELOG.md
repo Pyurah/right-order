@@ -1,5 +1,50 @@
 # Changelog
 
+## [1.5.2] - 2026-12-08
+
+### Changed
+- **Schema-validation failures now pinpoint the offending field in the logs.** Previously every
+  structured-output mismatch logged (and showed) the same opaque "AI response failed schema
+  validation". The validator now raises a `SchemaError` whose message names the exact JSON path
+  and the kind of violation — `$.alternatives[0]: unexpected key(s) ['rationale']`,
+  `$.reflection: missing required key(s) [...]`, `$.status: value is not one of the N allowed
+  options`, `$.goods[2].name: expected string, received NoneType` — written to the `ai.call`
+  error log for the operator. The message is **structural metadata only** (paths, key names,
+  types, enum counts); it never contains model-generated values or case content, preserving the
+  logging privacy guarantee. End users still see the generic message.
+
+## [1.5.1] - 2026-12-08
+
+### Fixed
+- **Citation-anchor matching now forgives internal punctuation.** The verbatim-quote guard that
+  grounds every cited principle in a retrieved passage was rejecting *valid* quotes when the model
+  dropped or altered punctuation *inside* the phrase (e.g. the model's `the just then is the
+  lawful` vs the source's `the just, then, is the lawful`). Normalization now neutralizes all
+  punctuation (not only smart quotes, dashes and the ellipsis) to spaces before matching. The
+  anti-fabrication guarantee is unchanged and still enforced: word **identity and order** are
+  preserved, so a fabricated, paraphrased, reordered or omitted-word quote still fails. New tests
+  cover internal-punctuation tolerance and reordered-word rejection.
+
+## [1.5.0] - 2026-12-08
+
+### Added
+- **Private-network providers may now use a bearer key over plain HTTP.** The HTTPS
+  requirement for bearer-authenticated endpoints now exempts all loopback and RFC 1918 /
+  IPv6 ULA addresses (e.g. `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`), not just
+  `127.0.0.1`/`localhost`/`::1`. A bearer key over HTTP to a *public* host is still rejected.
+  This supports self-hosted gateways (e.g. a Hyperspace LLM Proxy) running on another machine
+  on the local network.
+
+### Fixed
+- **Tolerant structured-response parsing.** Some OpenAI-compatible gateways that multiplex to a
+  different backend silently drop the `response_format`/`json_schema` constraint, so the model
+  returns the JSON object wrapped in a ```` ```json ```` fence or preceded by prose — which the
+  strict `json.loads` rejected ("AI returned an invalid structured response"). Responses are now
+  parsed strictly first, then recovered by extracting the first complete top-level `{…}` object
+  (string/escape-aware, so braces inside values don't fool the scan). Both the streaming and
+  non-streaming paths share this logic. Unrecoverable output is still rejected with no result
+  accepted.
+
 ## [1.4.7] - 2026-12-03
 
 ### Changed
