@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.3] - 2026-12-08
+
+### Fixed
+- **`.callout` is now styled** (roadmap 4.1). The base `.callout` class had no CSS rule — only
+  `.callout.warning` rendered (via `.warning`), so plain callouts (e.g. the worked-example banner)
+  showed unstyled. Added a base rule mirroring `.note`; `.callout.warning` still overrides to amber
+  (rule ordering verified). A static test now guards the `.callout` rule against future removal.
+
 ## [1.7.2] - 2026-12-08
 
 ### Added

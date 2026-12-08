@@ -18,7 +18,7 @@ def _load_dotenv():
 _load_dotenv()
 logging_setup.configure()
 LOG=logging_setup.get_logger()
-VERSION='1.7.2'
+VERSION='1.7.3'
 KB=json.loads((ROOT/'knowledge.json').read_text(encoding='utf-8'))
 SECRET=os.environ.get('RIGHT_ORDER_SECRET','').encode() or secrets.token_bytes(32)
 LIMIT=BoundedSemaphore(3)

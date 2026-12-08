@@ -40,7 +40,7 @@ class StaticAssets(unittest.TestCase):
         """
         css = (STATIC / 'style.css').read_text(encoding='utf-8')
         for cls in ('progress-notice', 'progress-spinner', 'progress-msg',
-                    'progress-elapsed', 'progress-cancel', 'update-notice'):
+                    'progress-elapsed', 'progress-cancel', 'update-notice', 'callout'):
             self.assertIn('.' + cls + '{', css, msg=f'Missing CSS rule: .{cls}')
 
 

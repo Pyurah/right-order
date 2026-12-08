@@ -52,9 +52,9 @@ The conceptual core (the relationship diagrams, the four tenets) is used before 
   flow rather than all at once.
 
 ## Phase 4 — Polish & accessibility
-- ⬜ **4.1 Define `.callout`** — the base `.callout` class has no CSS rule; only `.callout.warning` is
-  styled (via `.warning`). Plain callouts render unstyled. Add a base rule (mirroring `.note`) so all
-  callouts are intentional, verifying `.callout.warning` still overrides correctly.
+- ✅ **4.1 Define `.callout`** — the base `.callout` class had no CSS rule; only `.callout.warning`
+  was styled. Added a base rule (mirroring `.note`), `.callout.warning` override preserved, with a
+  static-test guard. *(shipped v1.7.3)*
 - ⬜ **4.2 Mobile validation** — verify the long textareas + multi-step flow on real mobile; tune.
 - ⬜ **4.3 Empty / loading / offline states** — tighten the "Connecting…" status, offline fallback, and
   first-run (corpus still indexing) messaging.
