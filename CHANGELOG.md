@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.11.0] - 2026-12-08
+
+### Added
+- **Clearer empty/loading/offline states + first-run auto-detect** (roadmap 4.3). The live-status
+  pill now distinguishes three states instead of collapsing to "Offline practice": "Live AI
+  configured" (ready), "Preparing sources…" (backend configured but the primary-text corpus is still
+  indexing), and "Offline practice" (no backend configured). On first run, while the corpus indexes,
+  the app now polls `/api/config` in the background and, the moment the AI becomes ready, updates the
+  status and shows a "Live AI is now ready" notice — no manual reload needed. The case screen's notice
+  likewise distinguishes "the AI is still starting — sources are indexing" from "live AI is not
+  configured."
+
 ## [1.10.1] - 2026-12-08
 
 ### Changed
