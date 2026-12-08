@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.4] - 2026-12-08
+
+### Fixed
+- **Stray model-invented fields no longer discard an assessment.** The model (seen with Haiku)
+  added a top-level key the schema doesn't define — `$: unexpected key(s) ['response_to_objection']`
+  — and the `additionalProperties: false` constraint rejected the entire result. Since the
+  `json_schema` constraint never reaches the model through the harmonizing proxy, `validate_schema`
+  now **drops unknown keys** (at every object depth) rather than failing, returning a cleaned copy.
+  Missing required keys, wrong types, and disallowed enums are still rejected (with the pinpointing
+  path diagnostic). All downstream guarantees are re-checked on the cleaned structure.
+
 ## [1.5.3] - 2026-12-08
 
 ### Fixed

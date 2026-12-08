@@ -155,10 +155,14 @@ class SchemaError(ValueError):
 
 
 def validate_schema(value, schema, path='$'):
-    """Strictly validate the application's schema subset on every transport.
+    """Strictly validate the application's schema subset on every transport, returning a cleaned copy.
 
-    Fail closed if a new schema keyword/type is introduced without support. On a mismatch, raise
-    SchemaError whose message pinpoints the JSON path and the kind of violation (structural only).
+    Fail closed if a new schema keyword/type is introduced without support. A MISSING required key,
+    a wrong type, or a disallowed enum raises SchemaError whose message pinpoints the JSON path and
+    the kind of violation (structural only). UNKNOWN keys on an `additionalProperties: false` object
+    are DROPPED, not fatal: gateways that harmonize to another backend strip the json_schema
+    constraint, so the model freely adds extra fields (e.g. `response_to_objection`) — that noise is
+    discarded while the guaranteed structure is kept and re-checked downstream.
     """
     if set(schema) - {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum'}:
         raise ValueError('Unsupported local schema keyword.')
@@ -177,16 +181,17 @@ def validate_schema(value, schema, path='$'):
         missing = set(schema.get('required', [])) - set(value)
         if missing:
             raise SchemaError(f'{path}: missing required key(s) {sorted(missing)}')
-        if schema.get('additionalProperties') is False:
-            extra = set(value) - set(props)
-            if extra:
-                raise SchemaError(f'{path}: unexpected key(s) {sorted(extra)}')
+        keep_extra = schema.get('additionalProperties') is not False
+        cleaned = {}
         for k, v in value.items():
             if k in props:
-                validate_schema(v, props[k], f'{path}.{k}')
-    elif t == 'array':
-        for i, v in enumerate(value):
-            validate_schema(v, schema['items'], f'{path}[{i}]')
+                cleaned[k] = validate_schema(v, props[k], f'{path}.{k}')
+            elif keep_extra:
+                cleaned[k] = v
+            # else: unknown key on a closed object — dropped as model noise
+        return cleaned
+    if t == 'array':
+        return [validate_schema(v, schema['items'], f'{path}[{i}]') for i, v in enumerate(value)]
     return value
 
 

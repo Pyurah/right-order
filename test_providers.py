@@ -120,9 +120,17 @@ class ProviderTests(unittest.TestCase):
                     else:self.assertEqual(body['response_format'],{'type':'json_object'})
     def test_local_schema_enforced_for_all(self):
         for kind in providers.LABELS:
-            for invalid in ({},{'question':3},{'question':'valid','extra':'unwanted'}):
+            for invalid in ({},{'question':3}):  # missing required / wrong type still rejected
                 with self.subTest(kind=kind,invalid=invalid),patch.object(providers,'post_json',return_value=response(kind,invalid)):
                     with self.assertRaises(ValueError):self.call(self.config(kind,AI_STREAM='0'))
+    def test_unknown_keys_are_dropped(self):
+        # Proxies that drop json_schema let the model add stray fields; drop them, keep the structure.
+        schema=server.O(a=server.T(),b=server.A(server.O(c=server.T())))
+        out=providers.validate_schema({'a':'x','b':[{'c':'y','junk':1}],'extra':'z'},schema)
+        self.assertEqual(out,{'a':'x','b':[{'c':'y'}]})  # top-level 'extra' and nested 'junk' removed
+        for kind in providers.LABELS:  # end-to-end: a stray key in the response does not fail the call
+            with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=response(kind,{**VALUE,'stray':'noise'})):
+                self.assertEqual(self.call(self.config(kind,AI_STREAM='0')),VALUE)
     def test_schema_error_pinpoints_path(self):
         # Structural diagnostic: names the JSON path + kind of violation, no model values leaked.
         with self.assertRaises(providers.SchemaError) as c:
@@ -131,9 +139,6 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(providers.SchemaError) as c:
             providers.validate_schema({},server.FOLLOW_SCHEMA)
         self.assertIn('missing required key',str(c.exception));self.assertIn('question',str(c.exception))
-        with self.assertRaises(providers.SchemaError) as c:
-            providers.validate_schema({'question':'q','extra':'x'},server.FOLLOW_SCHEMA)
-        self.assertIn('unexpected key',str(c.exception));self.assertIn('extra',str(c.exception))
     def test_truncation_and_refusal(self):
         for kind,raw in [('openai',{'status':'incomplete'}),('openai',{'status':'completed','output':[{'content':[{'type':'refusal'}]}]}),('openai-compatible',{'choices':[{'finish_reason':'length','message':{'content':json.dumps(VALUE)}}]}),('ollama',{'done':True,'done_reason':'length','message':{'content':json.dumps(VALUE)}})]:
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=raw):
