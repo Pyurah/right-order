@@ -145,27 +145,80 @@ class Tests(unittest.TestCase):
         self.result['evidence']=[{'passage_id':'fake','principle_id':'A47','application':'Fixture'}]
         with self.assertRaises(ValueError):server.assess_validate(self.result,[{'id':'P0'}])
     def test_false_inversion(self):
+        # "disorder indicated" without a shown override is now SOFT: returns with a consistency note.
         self.result['status']='disorder indicated'
-        with self.assertRaises(ValueError):server.assess_validate(self.result)
+        out=server.assess_validate(self.result)
+        self.assertEqual(out['status'],'disorder indicated')
+        self.assertTrue(any('overriding' in n for n in out['completeness']['notes']))
     def test_no_corpus(self):
         with patch.object(server.corpus,'retrieve',side_effect=ValueError('No corpus')):
             with self.assertRaises(ValueError):server.process('/api/assessment',self.complete)
-    def test_proposed_inversion(self):
+    def test_proposed_inversion_edge_dropped(self):
+        # A suggested order can never endorse an override: the offending edge is dropped, not fatal.
         self.result['proposed_order'][0]['relation']='overrides'
-        with self.assertRaises(ValueError):server.assess_validate(self.result)
+        out=server.assess_validate(self.result)
+        self.assertEqual(out['proposed_order'],[])
+        self.assertFalse(any(e['relation']=='overrides' for e in out['proposed_order']))
     def test_edge_endpoint_need_not_be_a_declared_good(self):
         # Models phrase a good more granularly in an edge than in the goods list; that is allowed.
         self.result['proposed_order'][0]['higher']='A more granular phrasing of Education'
         self.assertEqual(server.assess_validate(self.result)['status'],self.result['status'])
-    def test_bad_edge_rejects_empty_and_self_loop(self):
+    def test_bad_edge_dropped_not_fatal(self):
         r1=copy.deepcopy(self.result);r1['proposed_order'][0]['higher']='   '
-        with self.assertRaises(ValueError): server.assess_validate(r1)
+        self.assertEqual(server.assess_validate(r1)['proposed_order'],[])  # empty endpoint -> dropped
         r2=copy.deepcopy(self.result);e=r2['proposed_order'][0];e['higher']=e['lower']
-        with self.assertRaises(ValueError): server.assess_validate(r2)
+        self.assertEqual(server.assess_validate(r2)['proposed_order'],[])  # self-loop -> dropped
     def test_bad_reference(self):
         self.result['principles'][0]['id']='invented'
-        with self.assertRaises(ValueError): server.assess_validate(self.result)
-    def test_uncertainty(self):
+        with self.assertRaises(ValueError): server.assess_validate(self.result)  # no valid principle left -> floor
+    def test_uncertainty_is_soft(self):
+        # insufficient-information without listed unknowns is SOFT: returns with a note, not fatal.
         self.result['status']='insufficient information'
-        with self.assertRaises(ValueError): server.assess_validate(self.result)
+        out=server.assess_validate(self.result)
+        self.assertEqual(out['status'],'insufficient information')
+        self.assertTrue(out['completeness']['notes'])
+    def test_tenets_need_not_be_exactly_four(self):
+        self.result['tenets']=[{'tenet':'RG1','analysis':'x'},{'tenet':'RG2','analysis':'y'}]  # only two
+        self.assertEqual([t['tenet'] for t in server.assess_validate(self.result)['tenets']],['RG1','RG2'])
+    def test_goods_deduped_and_emptied(self):
+        self.result['goods']=[{'name':'Education','role':'a'},{'name':'education','role':'dup'},{'name':'  ','role':'empty'}]
+        self.assertEqual([g['name'] for g in server.assess_validate(self.result)['goods']],['Education'])
+    def test_bad_evidence_item_dropped_partial_assessment(self):
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[
+            {'passage_id':'P0','principle_id':'A47','application':'ok','anchor':'the just is the lawful'},   # valid
+            {'passage_id':'NOPE','principle_id':'A47','application':'bad','anchor':'the just is the lawful'},# invented source
+        ]
+        out=server.assess_validate(self.result,passages)
+        self.assertEqual(len(out['evidence']),1)                       # bad item dropped, valid kept
+        self.assertEqual(out['completeness']['evidence_dropped'],1)
+        self.assertIn('A47',[p['id'] for p in out['principles']])      # grounding survives
+    def test_completeness_flags_thin_sections(self):
+        self.result['alternatives']=[];self.result['moral_limits']=[];self.result['circumstances']=[]
+        thin=server.assess_validate(self.result)['completeness']['thin_sections']
+        for s in ('alternatives','moral_limits','circumstances'):self.assertIn(s,thin)
+    def test_internal_ids_stripped_from_prose(self):
+        # The model sometimes bleeds passage ids into display text; they must not reach the reader.
+        self.result['diagnosis']='The risks are grounded in the classical account (RE3-64bab7ff36a59e, RE3-426fa7a54bd966).'
+        self.result['proposed_order'][0]['explanation']='Instrumental good. Supported by AU1-d2272149f66d74 (Augustine) and AR1-8afc9e62c5f9dd (soul).'
+        out=server.assess_validate(self.result)
+        self.assertNotRegex(out['diagnosis'],r'[A-Za-z]{1,4}\d{0,3}-[0-9a-f]{10,}')
+        self.assertNotIn('()',out['diagnosis'])                       # empty parenthetical cleaned
+        self.assertNotRegex(out['proposed_order'][0]['explanation'],r'[A-Za-z]{1,4}\d{0,3}-[0-9a-f]{10,}')
+        self.assertIn('Augustine',out['proposed_order'][0]['explanation'])  # real prose preserved
+    def test_ungrounded_floor_logs_drop_reasons(self):
+        # When nothing grounds, the floor rejects AND logs structural drop reasons for diagnosis.
+        passages=self._cite_passages('The just is the lawful and the fair.')
+        self.result['principles']=[{'id':'A47','application':'x'}]
+        self.result['evidence']=[
+            {'passage_id':'NOPE','principle_id':'A47','application':'x','anchor':'the just is the lawful'},   # unreal source
+            {'passage_id':'P0','principle_id':'A47','application':'x','anchor':'liberty is the highest good'},# paraphrased/non-verbatim
+        ]
+        with self.assertLogs(server.LOG,level='ERROR') as cm:
+            with self.assertRaises(ValueError): server.assess_validate(self.result,passages)
+        rec=next(r for r in cm.records if r.msg=='assessment.ungrounded')
+        self.assertEqual(rec.evidence_total,2);self.assertEqual(rec.evidence_kept,0)
+        self.assertEqual(rec.drop_reasons.get('unknown_passage'),1)
+        self.assertEqual(rec.drop_reasons.get('anchor_not_verbatim'),1)
 if __name__=='__main__': unittest.main()

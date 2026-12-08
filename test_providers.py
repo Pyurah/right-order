@@ -118,27 +118,25 @@ class ProviderTests(unittest.TestCase):
                     self.assertEqual(self.call(p),VALUE);body=post.call_args.args[1];self.assertIn('max_completion_tokens',body);self.assertIn('matching this schema',body['messages'][0]['content'])
                     if mode=='prompt':self.assertNotIn('response_format',body)
                     else:self.assertEqual(body['response_format'],{'type':'json_object'})
-    def test_local_schema_enforced_for_all(self):
-        for kind in providers.LABELS:
-            for invalid in ({},{'question':3}):  # missing required / wrong type still rejected
-                with self.subTest(kind=kind,invalid=invalid),patch.object(providers,'post_json',return_value=response(kind,invalid)):
-                    with self.assertRaises(ValueError):self.call(self.config(kind,AI_STREAM='0'))
+    def test_coercion_fills_defaults_and_passes_through(self):
+        # Missing/wrong-typed fields are coerced to shape defaults, never rejected (model-agnostic).
+        schema=server.O(a=server.T(),b=server.A(server.T()),c=server.O(d=server.T()))
+        self.assertEqual(providers.coerce_to_schema({},schema),{'a':'','b':[],'c':{'d':''}})          # all missing -> defaults
+        self.assertEqual(providers.coerce_to_schema({'a':5,'b':'x','c':7},schema),{'a':'','b':[],'c':{'d':''}})  # wrong types -> defaults
+        self.assertEqual(providers.coerce_to_schema('not an object',schema),{'a':'','b':[],'c':{'d':''}})        # non-dict -> all-defaulted
+        self.assertEqual(providers.coerce_to_schema({'a':'ok','b':['x','y'],'c':{'d':'z'}},schema),{'a':'ok','b':['x','y'],'c':{'d':'z'}})  # valid passes through
     def test_unknown_keys_are_dropped(self):
-        # Proxies that drop json_schema let the model add stray fields; drop them, keep the structure.
+        # A noisy/unconstrained model adds stray fields; drop them, keep the structure.
         schema=server.O(a=server.T(),b=server.A(server.O(c=server.T())))
-        out=providers.validate_schema({'a':'x','b':[{'c':'y','junk':1}],'extra':'z'},schema)
+        out=providers.coerce_to_schema({'a':'x','b':[{'c':'y','junk':1}],'extra':'z'},schema)
         self.assertEqual(out,{'a':'x','b':[{'c':'y'}]})  # top-level 'extra' and nested 'junk' removed
         for kind in providers.LABELS:  # end-to-end: a stray key in the response does not fail the call
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=response(kind,{**VALUE,'stray':'noise'})):
                 self.assertEqual(self.call(self.config(kind,AI_STREAM='0')),VALUE)
-    def test_schema_error_pinpoints_path(self):
-        # Structural diagnostic: names the JSON path + kind of violation, no model values leaked.
-        with self.assertRaises(providers.SchemaError) as c:
-            providers.validate_schema({'questions':['ok',5]},server.Q_SCHEMA)
-        self.assertIn('$.questions[1]',str(c.exception));self.assertIn('expected string',str(c.exception))
-        with self.assertRaises(providers.SchemaError) as c:
-            providers.validate_schema({},server.FOLLOW_SCHEMA)
-        self.assertIn('missing required key',str(c.exception));self.assertIn('question',str(c.exception))
+    def test_unsupported_schema_raises(self):
+        # A schema keyword/type the coercer does not implement is a programming error, still fatal.
+        with self.assertRaises(ValueError): providers.coerce_to_schema({},{'type':'number'})
+        with self.assertRaises(ValueError): providers.coerce_to_schema({},{'type':'object','properties':{},'weird':1})
     def test_truncation_and_refusal(self):
         for kind,raw in [('openai',{'status':'incomplete'}),('openai',{'status':'completed','output':[{'content':[{'type':'refusal'}]}]}),('openai-compatible',{'choices':[{'finish_reason':'length','message':{'content':json.dumps(VALUE)}}]}),('ollama',{'done':True,'done_reason':'length','message':{'content':json.dumps(VALUE)}})]:
             with self.subTest(kind=kind),patch.object(providers,'post_json',return_value=raw):
@@ -183,8 +181,11 @@ class ProviderTests(unittest.TestCase):
         for kind in providers.LABELS:
             with patch.object(server,'PROVIDER',self.config(kind)),patch.object(server.corpus,'status',return_value={'available':5}):
                 cfg=server.public_config();self.assertTrue(cfg['live']);self.assertEqual(cfg['provider'],providers.LABELS[kind]);self.assertNotIn('key',cfg);self.assertNotIn('endpoint',cfg);self.assertNotIn('test-key',json.dumps(cfg));self.assertNotIn('test-compatible',json.dumps(cfg))
-    def test_nested_schema_rejects_unknown_enum(self):
-        with self.assertRaises(ValueError):providers.validate_schema({'lower':'a','higher':'b','relation':'invalid','explanation':'x'},server.EDGE)
+    def test_coercion_ignores_enum_shape_only(self):
+        # Coercion is shape-only: an out-of-enum value passes through (enum/semantic correctness is
+        # enforced downstream in server.assess_validate, which drops malformed edges).
+        out=providers.coerce_to_schema({'lower':'a','higher':'b','relation':'invalid','explanation':'x'},server.EDGE)
+        self.assertEqual(out,{'lower':'a','higher':'b','relation':'invalid','explanation':'x'})
     def test_redirect_denied(self):
         self.assertIsNone(providers.NoRedirect().redirect_request(None,None,302,'',{},'https://example.org'))
     def test_json_transport_auth_optional(self):

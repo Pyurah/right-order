@@ -144,55 +144,49 @@ def _extract_json(content):
 
 
 class SchemaError(ValueError):
-    """Structured-output validation failure.
+    """Unsupported-schema programming error (not a model-data problem).
 
-    The message names the offending JSON path and the KIND of mismatch (missing/unexpected keys,
-    wrong type, disallowed enum). It is STRUCTURAL metadata only — never model-generated values
-    or case content — so it is safe to log for the operator to debug. Callers surface the generic
-    USER_MESSAGE to end users instead of this detail.
+    Raised only when a schema uses a keyword or type the local coercer does not implement, so a new
+    schema shape cannot silently pass unchecked. Model output is never rejected here — see
+    coerce_to_schema. Retained as a ValueError subclass for backward compatibility.
     """
     USER_MESSAGE = 'AI response failed schema validation. No result was accepted.'
 
 
-def validate_schema(value, schema, path='$'):
-    """Strictly validate the application's schema subset on every transport, returning a cleaned copy.
+def coerce_to_schema(value, schema):
+    """Coerce model output into a copy that conforms to the application's schema SHAPE.
 
-    Fail closed if a new schema keyword/type is introduced without support. A MISSING required key,
-    a wrong type, or a disallowed enum raises SchemaError whose message pinpoints the JSON path and
-    the kind of violation (structural only). UNKNOWN keys on an `additionalProperties: false` object
-    are DROPPED, not fatal: gateways that harmonize to another backend strip the json_schema
-    constraint, so the model freely adds extra fields (e.g. `response_to_objection`) — that noise is
-    discarded while the guaranteed structure is kept and re-checked downstream.
+    Structured-output enforcement varies by transport (OpenAI enforces json_schema; Ollama uses
+    `format`; generic openai-compatible servers vary; a harmonizing proxy may drop it entirely), so
+    a model may return the right structure, a noisy one, or a partial one. Rather than reject on the
+    first slip, this returns a shape-valid copy and NEVER raises on model data:
+
+      - string  -> the value if it is a str, else ''
+      - array   -> each item coerced, if value is a list, else []
+      - object  -> only schema-defined keys, each coerced; unknown keys dropped; MISSING keys filled
+                   with their coerced default, so every field is present; a non-dict becomes the
+                   all-defaulted object
+
+    `enum` is intentionally ignored here (shape only). Enum/semantic correctness and every integrity
+    guarantee (grounding, verbatim anchors, real passages, no endorsed override) are enforced
+    downstream in server.assess_validate, where domain context exists. The only failure mode is an
+    unsupported schema keyword/type (a programming error), which raises SchemaError.
     """
     if set(schema) - {'type', 'properties', 'required', 'additionalProperties', 'items', 'enum'}:
-        raise ValueError('Unsupported local schema keyword.')
+        raise SchemaError('Unsupported local schema keyword.')
     t = schema.get('type')
-    expected = {'string': str, 'object': dict, 'array': list}.get(t)
-    if expected is None:
-        raise ValueError('Unsupported local schema type.')
-    # bool is a subclass of int but must never satisfy string/object/array; isinstance already
-    # rejects it here, so a plain isinstance check is sufficient and matches the prior semantics.
-    if not isinstance(value, expected):
-        raise SchemaError(f'{path}: expected {t}, received {type(value).__name__}')
-    if 'enum' in schema and value not in schema['enum']:
-        raise SchemaError(f'{path}: value is not one of the {len(schema["enum"])} allowed options')
+    if t == 'string':
+        return value if isinstance(value, str) else ''
+    if t == 'array':
+        items = schema['items']
+        return [coerce_to_schema(v, items) for v in value] if isinstance(value, list) else []
     if t == 'object':
         props = schema['properties']
-        missing = set(schema.get('required', [])) - set(value)
-        if missing:
-            raise SchemaError(f'{path}: missing required key(s) {sorted(missing)}')
-        keep_extra = schema.get('additionalProperties') is not False
-        cleaned = {}
-        for k, v in value.items():
-            if k in props:
-                cleaned[k] = validate_schema(v, props[k], f'{path}.{k}')
-            elif keep_extra:
-                cleaned[k] = v
-            # else: unknown key on a closed object — dropped as model noise
-        return cleaned
-    if t == 'array':
-        return [validate_schema(v, schema['items'], f'{path}[{i}]') for i, v in enumerate(value)]
-    return value
+        src = value if isinstance(value, dict) else {}
+        # Only schema-defined keys survive (unknown keys dropped); missing keys are filled by
+        # coercing a sentinel None, which yields the type default ('' / [] / nested defaults).
+        return {k: coerce_to_schema(src.get(k), sub) for k, sub in props.items()}
+    raise SchemaError('Unsupported local schema type.')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -322,7 +316,7 @@ def generate(provider, schema, name, instructions, data):
                 payload['response_format'] = {'type': 'json_object'}
     if provider.kind != 'openai' and provider.stream:
         content = stream_content(provider, payload)
-        return validate_schema(_extract_json(content), schema)
+        return coerce_to_schema(_extract_json(content), schema)
     raw = post_json(provider.endpoint, payload, provider.key, provider.timeout)
     try:
         if provider.kind == 'openai':
@@ -344,4 +338,4 @@ def generate(provider, schema, name, instructions, data):
         result = _extract_json(content)
     except (KeyError, TypeError, IndexError, AttributeError, json.JSONDecodeError):
         raise ValueError('AI returned an invalid structured response. No result was accepted.') from None
-    return validate_schema(result, schema)
+    return coerce_to_schema(result, schema)

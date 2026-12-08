@@ -1,5 +1,54 @@
 # Changelog
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Model-agnostic resilience layer.** Structured-output enforcement varies by backend (OpenAI
+  enforces `json_schema`; Ollama uses `format`; generic openai-compatible servers vary; a
+  harmonizing proxy may drop it entirely), so the previous all-or-nothing schema gate effectively
+  locked the app to one well-behaved model. The pipeline now separates two tiers: **hard integrity**
+  (every shown principle grounded in a real retrieved passage via a verbatim anchor; the suggested
+  order never endorses an unjust `overrides`) and **soft structure** (richness/formatting). A new
+  `providers.coerce_to_schema` shapes any model's output to the schema — defaulting missing fields,
+  dropping unknown keys and malformed items — on every transport, so a strong model yields a rich
+  assessment and a weaker/faster one yields a thinner but still-grounded assessment instead of an
+  error.
+- **Completeness note.** When a result comes back thin (citations dropped as unverifiable, sections
+  empty, or a status/diagram inconsistency), the UI now shows an unobtrusive "Limited assessment"
+  note listing what was omitted, so degradation is visible rather than silent. Backed by a new
+  structural `completeness` field on the assessment (counts + omitted-section names only; no case
+  text).
+- **Ungrounded-floor diagnostics.** When the hard floor rejects (no principle grounded), an
+  `assessment.ungrounded` error log now records structural counts and `drop_reasons`
+  (`unknown_passage`, `empty_note`, `anchor_length`, `anchor_not_verbatim`, `over_budget`) so the
+  operator can tell whether a model cited nothing, cited unreal passages, or paraphrased instead of
+  quoting verbatim — i.e. whether the failure is prompt-fixable or a model limitation.
+- **Model qualification tooling.** `smoke_live.py` now takes `--case <id|path>` (reusing
+  `eval_cases.json` scenarios or a JSON file) and prints a one-line QUALIFICATION summary (status,
+  grounded principles, citations kept/dropped, drop_reasons). Together with `evaluate.py`, this lets
+  an operator qualify a model's grounding ability *before* live use rather than discovering the
+  floor during a session; `.env.example` documents the capability requirement and the check.
+
+### Changed
+- Soft-structure checks in `assess_validate` now **coerce or drop** rather than reject the whole
+  assessment: an invalid/missing `status` becomes "insufficient information"; tenets are kept as-is
+  (no longer required to be exactly four); duplicate/empty goods are dropped; malformed diagram
+  edges are dropped; `overrides` edges are stripped from the suggested order; unverifiable evidence
+  items are dropped; status-consistency contradictions are logged as notes, not fatal.
+- **Cleaner assessment prose.** Internal reference identifiers the model sometimes bled into display
+  text (passage ids such as `RE3-426fa7a54bd966`) are now stripped from every prose field, with the
+  leftover debris (empty parentheticals, dangling connectors) tidied. The primary and review prompts
+  are hardened to keep ids out of prose and to make the reviewer return the final assessment
+  directly rather than narrating its audit ("the candidate … has been revised").
+- `providers.validate_schema` (strict, path-pinpointing validator) is replaced by
+  `coerce_to_schema`. `SchemaError` is retained but now signals only an unsupported-schema
+  programming error, never a model-data problem.
+
+### Unchanged (hard integrity floor)
+- Every principle shown is still grounded in a genuinely retrieved passage via a verbatim anchor;
+  cited `passage_id`s must be real; no unjust override is ever endorsed in the suggested order. An
+  assessment with **zero** grounded principles is still rejected — the one legitimate failure.
+
 ## [1.5.4] - 2026-12-08
 
 ### Fixed
