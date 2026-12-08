@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.11.1] - 2026-12-08
+
+### Changed
+- **Removed internal passage identifiers from the evidence display.** The primary-text evidence
+  footer previously ended with the raw `passage_id` (e.g. `SUB-90e774d77a5460`) — a source code plus
+  content hash that is meaningless to a reader. It is dropped from both the on-screen footer and the
+  exported discussion text; the source title, the "Find in source" quote, the word-offset locator and
+  the retrieval date still identify each passage, and the server-side citation check is unchanged. The
+  intro line now reads "checked against the retrieved source passages."
+
 ## [1.11.0] - 2026-12-08
 
 ### Added
