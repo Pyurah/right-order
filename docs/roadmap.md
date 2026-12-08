@@ -22,8 +22,9 @@ and never previewed; the home screen offers five competing entry points with no 
 - ✅ **1.2 Plain-language on-ramp** — plainer, jargon-free framing; reworded the cryptic step eyebrows
   ("01 / Establish reality" → "Step 1 · Your situation"), aligned the stepper labels, and softened the
   case-screen starting-point prompt. The hero was already plainened in 1.1. *(shipped v1.7.1)*
-- ⬜ **1.3 Expectation-setting** — tell users up front "~10 min · 5 questions · then compare" before they
-  commit to the flow.
+- ✅ **1.3 Expectation-setting** — a time/shape cue by the home CTA and a "What's ahead" line on the
+  case screen, so users know the length and sequence before committing. *(shipped v1.7.2)* Also in
+  v1.7.2: home hero widened to align with the card row, section spacing tuned.
 
 ## Phase 2 — Flow resilience
 A long, effortful flow with in-memory state punishes interruption; the 90-second assessment wait is

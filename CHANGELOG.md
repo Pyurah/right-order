@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.7.2] - 2026-12-08
+
+### Added
+- **Expectation-setting** (roadmap 1.3). A time/shape cue by the home primary action ("A full case
+  takes about 10 minutes — a few questions, then you compare your reasoning with the analysis") and
+  a "What's ahead" line on the case screen naming the sequence, so users know the length and shape
+  before committing to the flow.
+
+### Changed
+- **Home hero width & spacing.** The hero text now fills the full content column so its right edge
+  aligns with the card row below (it previously sat in a narrower ~700–750px column, which read as a
+  compressed block above the full-width cards). The "Other ways to begin" section is wrapped and its
+  gap tightened, and the hero explainer line has breathing room above it.
+
 ## [1.7.1] - 2026-12-08
 
 ### Changed
