@@ -19,9 +19,9 @@ and never previewed; the home screen offers five competing entry points with no 
 - ✅ **1.1 Home-screen rework** — one clear primary action, elevate the worked-example as a one-click
   preview of the payoff, demote the three secondary paths under a quiet label. *(shipped v1.7.0;
   pending browser verification)*
-- ⬜ **1.2 Plain-language on-ramp** — lead with a concrete, jargon-free framing; let "classical realist /
-  order of goods" be discovered rather than front-loaded. Rework hero + step eyebrows
-  ("01 / Establish reality" → plainer).
+- ✅ **1.2 Plain-language on-ramp** — plainer, jargon-free framing; reworded the cryptic step eyebrows
+  ("01 / Establish reality" → "Step 1 · Your situation"), aligned the stepper labels, and softened the
+  case-screen starting-point prompt. The hero was already plainened in 1.1. *(shipped v1.7.1)*
 - ⬜ **1.3 Expectation-setting** — tell users up front "~10 min · 5 questions · then compare" before they
   commit to the flow.
 

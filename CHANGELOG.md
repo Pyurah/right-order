@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.1] - 2026-12-08
+
+### Changed
+- **Plain-language on-ramp** (roadmap 1.2). The cryptic flow step eyebrows are reworded to a
+  consistent "Step N · plain phrase" scheme: "01 / Establish reality" → "Step 1 · Your situation",
+  "03 / Test your reasoning" → "Step 3 · Test your reasoning", "04 / Independent judgment" →
+  "Step 4 · Your judgment", "05 / AI-assisted assessment" → "Step 5 · The analysis". The stepper
+  labels align ("Case" → "Situation", "Assessment" → "Analysis"), and the case-screen starting-point
+  prompt is plainer and more inviting ("Optional: not sure where to start? Begin from a concern you
+  already hold"). The result page's earned domain vocabulary (the four tenets, the goods and their
+  relationships) is intentionally unchanged.
+
 ## [1.7.0] - 2026-12-08
 
 ### Added
