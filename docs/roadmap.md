@@ -1,0 +1,66 @@
+# Right Order — UI/UX Enhancement Roadmap
+
+Tracks interface and experience work. The product's intent is **formation**: make the user reason
+for themselves first, then compare against a fallible, source-grounded analysis. Every item below is
+judged against that intent — reduce friction to *entry* and *comprehension* without weakening the
+"judgment before authority" method that is the point of the tool.
+
+Status keys: ✅ done · 🔄 in progress · ⬜ planned
+
+Source of this roadmap: a UX critique (2026-12-08) of the live app. Backend resilience work is tracked
+in CHANGELOG.md (v1.6.0); this document is UI/UX only.
+
+---
+
+## Phase 1 — Activation & first impression
+The payoff (your reasoning vs. a grounded analysis) is currently gated behind ~10 minutes of writing
+and never previewed; the home screen offers five competing entry points with no clear primary path.
+
+- ✅ **1.1 Home-screen rework** — one clear primary action, elevate the worked-example as a one-click
+  preview of the payoff, demote the three secondary paths under a quiet label. *(shipped v1.7.0;
+  pending browser verification)*
+- ⬜ **1.2 Plain-language on-ramp** — lead with a concrete, jargon-free framing; let "classical realist /
+  order of goods" be discovered rather than front-loaded. Rework hero + step eyebrows
+  ("01 / Establish reality" → plainer).
+- ⬜ **1.3 Expectation-setting** — tell users up front "~10 min · 5 questions · then compare" before they
+  commit to the flow.
+
+## Phase 2 — Flow resilience
+A long, effortful flow with in-memory state punishes interruption; the 90-second assessment wait is
+dead time.
+
+- ✅ **2.0 Browser back/forward** — History API integration so Back/Forward moves between top-level
+  pages; the reasoning flow is a single history boundary (Back exits it; in-page Back buttons step
+  within). *(shipped v1.7.0)* Follow-up: per-step history + deep-linking ties into 2.1 below.
+- ⬜ **2.1 Persist & resume** — survive a refresh/accidental navigation mid-flow (sessionStorage or
+  server-side draft), so a 10-minute investment is not lost. Would also enable per-step
+  back/forward within the flow and deep-linkable screens.
+- ⬜ **2.2 Reflective wait state** — during the ~90s two-call assessment, re-show the user's own
+  reasoning for review instead of a bare spinner (turn dead time into on-intent reflection).
+- ⬜ **2.3 Input-friction copy** — warmer, guiding validation messages (replace mechanical
+  "must contain 30–6000 characters").
+
+## Phase 3 — Comprehension
+The conceptual core (the relationship diagrams, the four tenets) is used before it is explained.
+
+- ⬜ **3.1 Diagram legibility** — a short inline explanation/example of the serves/overrides graph for
+  first-time readers, beyond the one-line legend.
+- ⬜ **3.2 Tenets inline context** — brief inline gloss of RG1–RG4 where the assessment uses them, not
+  only on the Principles screen.
+- ⬜ **3.3 Progressive vocabulary disclosure** — introduce domain terms as earned scaffolding across the
+  flow rather than all at once.
+
+## Phase 4 — Polish & accessibility
+- ⬜ **4.1 Define `.callout`** — the base `.callout` class has no CSS rule; only `.callout.warning` is
+  styled (via `.warning`). Plain callouts render unstyled. Add a base rule (mirroring `.note`) so all
+  callouts are intentional, verifying `.callout.warning` still overrides correctly.
+- ⬜ **4.2 Mobile validation** — verify the long textareas + multi-step flow on real mobile; tune.
+- ⬜ **4.3 Empty / loading / offline states** — tighten the "Connecting…" status, offline fallback, and
+  first-run (corpus still indexing) messaging.
+- ⬜ **4.4 Accessibility pass** — keyboard + assistive-tech review per the launch checks in README.md
+  (run `test_browser.py` once browser access is available).
+
+---
+
+## Changelog of this roadmap
+- 2026-12-08: created from UX critique; Phase 1.1 (home-screen rework) started.

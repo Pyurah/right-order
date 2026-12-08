@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.7.0] - 2026-12-08
+
+### Added
+- `docs/roadmap.md` — a UI/UX enhancement roadmap (activation, flow resilience, comprehension,
+  polish/accessibility), driven by a UX critique of the live app.
+- **Browser back/forward navigation.** The app previously swapped views without using the History
+  API, so the browser Back button did nothing (or left the site). Navigating between the top-level
+  pages (home, worldviews, principles, practice, about, worked example) now pushes history and is
+  restored on Back/Forward; entering the reasoning flow is a single history boundary, so Back exits
+  the flow to the page you came from while the in-page Back buttons still step through it.
+
+### Changed
+- **Home screen reworked for clearer activation** (roadmap 1.1). One obvious primary action
+  ("Examine a problem"); the worked example is elevated to a one-click preview of the payoff with an
+  explainer line ("a finished case shown side by side with the analysis — about a minute to read");
+  the three secondary entry points are grouped under a quiet "Other ways to begin" label and demoted
+  (card headings `h2`→`h3`). Hero copy is plainer and less jargon-heavy ("Think a hard case through —
+  your judgment first." instead of "Learn to put goods in their proper order."). The educational
+  disclaimer now uses the styled `.note` class instead of the unstyled `.callout`.
+- **Consistent content width across screens.** The reasoning-flow screens (case, questions,
+  challenge, judgment) were constrained to a 760px `.compact` column while home, result, and the
+  other pages fill the full ~1060px `main` width — so the layout visibly narrowed when entering the
+  flow. `.compact` now matches `main`, so the body column is consistent throughout.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added
