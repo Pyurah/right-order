@@ -22,17 +22,6 @@ SOFTWARE.
 
 ---
 
-## Additional Notice — AI costs and hardware
-
-This software requires a third-party AI API or self-hosted model to operate.
-You are solely responsible for all costs, charges and financial losses incurred
-by running it, including but not limited to AI API token usage, hosting fees,
-bandwidth charges, computing resources and any other third-party service costs.
-
-You are strongly advised to set spending limits with your AI provider before
-deploying the application and to monitor your usage and expenditure regularly.
-
-This software is provided for educational purposes and makes no guarantee of
-safe or damage-free operation on any hardware. The authors and the Realist Guild
-accept no responsibility for hardware damage, data loss, unexpected charges or
-any other harm arising from deploying or running this software.
+See [NOTICE.md](NOTICE.md) for important information about risks, financial
+responsibility, hardware and data, philosophical accuracy, support obligations
+and other project policies that supplement this licence.
