@@ -8,8 +8,19 @@ grounded in primary texts from Aquinas, Aristotle, Cicero, Butler, Augustine, Re
 The tool is a Socratic study aid, not a moral authority. It retrieves source passages, generates a
 structured assessment, and has a second model call critique and revise it. The result states
 uncertainty, reasons, source anchors, moral constraints, alternatives, a counterexample and changed
-circumstances. The user can revise and repeat, print or export a discussion summary, and open the
-Guild's configured Discord channel.
+circumstances. The user can revise and repeat, print or export a discussion summary, and bring cases
+to the Guild's Discord for voluntary community discussion.
+
+---
+
+> ⚠️ **Before deploying or running this application**, please read [NOTICE.md](NOTICE.md). It covers
+> financial responsibility (AI API costs, hosting charges), hardware and data risks, the educational
+> purpose and limitations of the software, and support policies. You are responsible for all costs
+> incurred by running it.
+
+---
+
+**Community:** Join the Realist Guild on Discord — [discord.gg/pRCx97ausk](https://discord.gg/pRCx97ausk)
 
 ---
 
@@ -28,8 +39,26 @@ Guild's configured Discord channel.
 
 ## Quick start (local)
 
-Python 3.10+. Clone the repo, copy `.env.example` to `.env` and fill in credentials for your chosen
-AI backend (see [AI configuration](#ai-configuration) below), then:
+Python 3.10+ is required. There are two ways to get the files.
+
+**Option 1 — Download ZIP (no git required)**
+
+1. Go to [github.com/Pyurah/right-order](https://github.com/Pyurah/right-order)
+2. Click the green **Code** button, then **Download ZIP**
+3. Extract the ZIP to a folder of your choice
+4. Open that folder and continue with the steps below
+
+**Option 2 — Clone with git**
+
+```bash
+git clone https://github.com/Pyurah/right-order.git
+cd right-order
+```
+
+**Running the application**
+
+Copy `.env.example` to `.env` and fill in credentials for your chosen AI backend
+(see [AI configuration](#ai-configuration) below), then:
 
 - **Windows:** double-click `START-WINDOWS.bat`
 - **macOS / Linux:** `bash start.sh`
@@ -269,8 +298,8 @@ measures one model's judgment on known cases; it is not a guarantee of correctne
   share the same blind spots.
 - The tool is a Socratic study aid. It has no virtue, no conscience and no authority to command a
   person's moral judgment.
-- Community agreement does not establish truth. Users are encouraged to bring cases to the Guild's
-  Discord for voluntary human discussion and correction.
+- Community agreement does not establish truth. Users are encouraged to bring cases to the
+  [Realist Guild Discord](https://discord.gg/pRCx97ausk) for voluntary human discussion and correction.
 - In urgent safety, medical, legal or crisis cases the application provides general educational context
   and directs users to qualified assistance.
 
@@ -291,7 +320,4 @@ explicitly identified in the application. No full text is redistributed by this 
 ## Licence
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 Realist Guild.
-
-See [NOTICE.md](NOTICE.md) for important information about financial responsibility,
-hardware and data risks, philosophical accuracy, support obligations and other
-project policies. Please read it before deploying the application.
+See [NOTICE.md](NOTICE.md) for full project policies and disclaimers.
