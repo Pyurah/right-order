@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.12.0] - 2026-12-10
+
+### Added
+- **First-use acknowledgement gate.** On first visit (and until acknowledged), the app shows a
+  full-screen notice before any case can be described or AI request initiated. It states that the
+  software is experimental and provided without warranty, that outputs may contain errors, and that
+  the user is responsible for their own judgments, data, hardware and all costs including AI API
+  charges. It links directly to the MIT License and the Project Notice, and requires an explicit
+  checkbox ("I confirm that I have read the MIT License and Project Notice…") before the
+  "Acknowledge & continue" button enables. The acknowledgement is stored locally in `localStorage`
+  (`right-order-acknowledged`); nothing is sent to or retained by the server, and the gate imposes no
+  restriction beyond the freedoms granted by the MIT License. While the gate is shown, site navigation
+  is suppressed so it cannot be bypassed via the nav, footer, logo or browser history.
+
+### Changed
+- **README:** added a prominent "Important — read before installing" liability notice above the
+  installation instructions, ZIP-download setup instructions (Code → Download ZIP → extract) as an
+  alternative to cloning, and the permanent Realist Guild Discord invitation.
+
 ## [1.11.1] - 2026-12-08
 
 ### Changed

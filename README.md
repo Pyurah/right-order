@@ -13,10 +13,17 @@ to the Guild's Discord for voluntary community discussion.
 
 ---
 
-> ⚠️ **Before deploying or running this application**, please read [NOTICE.md](NOTICE.md). It covers
-> financial responsibility (AI API costs, hosting charges), hardware and data risks, the educational
-> purpose and limitations of the software, and support policies. You are responsible for all costs
-> incurred by running it.
+> ## ⚠️ Important — read before installing
+>
+> Right Order is free, experimental, open-source software provided without warranty or any commitment
+> to support, maintenance or continued development.
+>
+> You use the software **at your own risk**. You are responsible for all associated costs, including
+> AI API charges, hosting fees and computing resources. No guarantees are made concerning
+> philosophical accuracy, security, reliability or damage-free operation.
+>
+> Please read the [MIT License](LICENSE) and [Project Notice](NOTICE.md) before downloading,
+> installing or using the software.
 
 ---
 
