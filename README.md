@@ -1,24 +1,102 @@
 # Right Order — Realist Guild
-## Developer handover — three AI backends | 3 December 2026
 
-A mobile-friendly web application for learning and exercising classical realist practical reason. This package contains the implementation, philosophical framework, curated source registry, automated corpus builder, provider-independent API reasoning and independent review, interface, deployment configuration and acceptance tests. It is not a publicly deployed service or a certification of philosophical correctness. Do not expose it publicly until the launch checks below pass.
+A mobile-friendly web application for learning and exercising classical realist practical reason.
+A visitor describes a situation, works through five Socratic questions and a tailored challenge,
+independently proposes and justifies an action, and then receives a structured AI-assisted assessment
+grounded in primary texts from Aquinas, Aristotle, Cicero, Butler, Augustine, Reid and others.
 
-## Product behavior
-A visitor opens a public HTTPS link, optionally explores a worldview bridge, describes a case, answers five Socratic questions and a tailored challenge, then independently proposes and justifies an action. A signed server-side completion gate must be satisfied before the assessment API can run. Guided mode adapts questions to the case; independent mode uses neutral fixed prompts. The tool retrieves primary-text passages, generates a structured assessment and has a second model call critique and revise it. The comparison diagrams show relationships, including unjust overriding, without assigning numerical rankings. The result states uncertainty, reasons, source anchors, moral constraints, alternatives, a counterexample and changed circumstances. The user can revise and repeat, print or export an editable discussion summary and open the Guild's configured private Discord channel. The app does not grant Discord access, post private information automatically or establish consensus as truth.
+The tool is a Socratic study aid, not a moral authority. It retrieves source passages, generates a
+structured assessment, and has a second model call critique and revise it. The result states
+uncertainty, reasons, source anchors, moral constraints, alternatives, a counterexample and changed
+circumstances. The user can revise and repeat, print or export a discussion summary, and open the
+Guild's configured Discord channel.
 
-## Deploy (operator only)
-Use a Linux VPS or Docker-capable single-instance host with persistent storage, outbound HTTPS, ports 80/443, DNS control, Docker Engine and Compose v2. Point a DNS A/AAAA record at the host. A browser visitor needs none of these things. The supplied Caddy proxy obtains TLS automatically when the domain resolves and ports are reachable. Do not run `server.py` on a public interface.
+---
 
-1. Extract this folder. Copy `.env.example` to `.env`. Fill in the chosen hostname and matching HTTPS origin, your selected AI backend (see AI configuration below), actual Discord channel URL, and a random signing secret (e.g. `python3 -c 'import secrets; print(secrets.token_hex(32))'`). Never commit `.env`.
-2. `docker compose build app`
-3. `docker compose run --rm --no-deps app python corpus.py` — downloads and indexes configured online texts into the persistent volume. Inspect the reported unavailable sources. Repeat after any temporary network failures. The registry includes 31 source sections; confirm each URL resolves to the intended text, and confirm the applicable rights and access terms before indexing a translation or edition. Remove entries you cannot lawfully process and rebuild a clean corpus if necessary. The app uses a curated collection, not an exhaustive library of every classical realist thinker. The modernized Reid edition is explicitly identified. No full online text or modern translation is redistributed in this ZIP.
-4. `docker compose run --rm --no-deps app python -m unittest -v test_workflow test_production test_providers test_static test_logging`
-5. `docker compose run --rm --no-deps app python smoke_live.py` — performs two live model calls against the corpus (billable if using a paid API); inspect the resulting citations and judgment. The output is educational, not proof of correctness. A guided case normally uses four model calls (questions, follow-up, draft, review); independent cases use two. Set provider project budget alerts and limits where supported, in addition to the application quota. Commercial API fees are separate from ChatGPT subscriptions. Self-hosting has hardware, electricity and maintenance costs.
-6. `docker compose up -d` and `docker compose ps`. Verify `https://YOUR_DOMAIN/healthz` and home screen. Check the browser workflow below and review the evaluation cases in `EVALUATION.md`. Then distribute the HTTPS URL. The public application allows anonymous access; no user account or ChatGPT subscription is required. Discord membership is managed separately by the Guild.
+## Contents
 
-## AI configuration — choose one of three backends
+- [Quick start (local)](#quick-start-local)
+- [Deploy (self-hosted)](#deploy-self-hosted)
+- [AI configuration](#ai-configuration)
+- [Logging](#logging)
+- [Operations](#operations)
+- [Testing](#testing)
+- [Evaluation](#evaluation)
+- [Philosophy and limitations](#philosophy-and-limitations)
 
-The operator selects `AI_PROVIDER` in `.env`, never the visitor. All three use the identical philosophical prompts, corpus retrieval, completion gates, draft/review workflow, local schema validation, citation and graph checks. There is no automatic failover, so cases are not silently transmitted to another provider. No credentials or internal endpoints are returned to the browser. The About screen identifies the configured provider and model. A working configuration is not proof of philosophical competence: qualify each model using the evaluation cases and a real end-to-end smoke test before public use.
+---
+
+## Quick start (local)
+
+Python 3.10+. Clone the repo, copy `.env.example` to `.env` and fill in credentials for your chosen
+AI backend (see [AI configuration](#ai-configuration) below), then:
+
+- **Windows:** double-click `START-WINDOWS.bat`
+- **macOS / Linux:** `bash start.sh`
+
+Both launchers install missing dependencies and start the server. On first run the corpus downloads in
+the background — the browser opens immediately and AI becomes available once indexing finishes (watch
+the terminal). The worked example and independent reasoning mode work without credentials.
+
+---
+
+## Deploy (self-hosted)
+
+Requires a Linux VPS or Docker-capable host with persistent storage, outbound HTTPS, ports 80/443, DNS
+control, Docker Engine and Compose v2. The included Caddy proxy obtains TLS automatically once DNS
+resolves and ports are reachable.
+
+1. Clone the repo. Copy `.env.example` to `.env`. Fill in your hostname, HTTPS origin, chosen AI
+   backend, Discord channel URL, and a random signing secret:
+   ```
+   python3 -c 'import secrets; print(secrets.token_hex(32))'
+   ```
+   Never commit `.env`.
+
+2. Build the image:
+   ```
+   docker compose build app
+   ```
+
+3. Build the corpus (downloads and indexes the configured primary texts):
+   ```
+   docker compose run --rm --no-deps app python corpus.py
+   ```
+   The registry includes 31 source sections. Confirm each URL resolves to the intended text and that
+   applicable rights and access terms permit indexing. Remove any entries you cannot lawfully process
+   and rebuild. No full text is redistributed by this repository.
+
+4. Run the test suite:
+   ```
+   docker compose run --rm --no-deps app python -m unittest -v test_workflow test_production test_providers test_static test_logging
+   ```
+
+5. Run the live smoke test (two billable model calls):
+   ```
+   docker compose run --rm --no-deps app python smoke_live.py
+   ```
+   Inspect the resulting citations and assessment. Set provider spending limits before this step.
+
+6. Start and verify:
+   ```
+   docker compose up -d
+   docker compose ps
+   ```
+   Check `https://YOUR_DOMAIN/healthz`, the home screen, and run a full browser test on desktop and
+   mobile before distributing the URL. The application allows anonymous access; no user account or AI
+   subscription is required.
+
+---
+
+## AI configuration
+
+The operator selects `AI_PROVIDER` in `.env`; visitors never choose or see the backend. All three
+providers use the same philosophical prompts, corpus retrieval, completion gates, draft/review workflow,
+local schema validation, citation and graph integrity checks. There is no automatic failover. The About
+screen shows the configured provider and model.
+
+A working configuration is not proof of philosophical quality — qualify each model using the
+[evaluation harness](#evaluation) and a live smoke test before public use.
 
 ### 1. Direct OpenAI
 
@@ -29,7 +107,8 @@ OPENAI_MODEL=gpt-5-mini
 AI_TIMEOUT_SECONDS=110
 ```
 
-Uses the official Responses API (`https://api.openai.com/v1/responses`) with JSON Schema structured output and `store=false`. The named model is the existing default, not a recommendation that it is the best or a guarantee of current availability. Use a model supported by your API project. OpenAI billing is separate from ChatGPT subscriptions. `store=false` is not a guarantee of zero provider retention.
+Uses the Responses API with JSON Schema structured output and `store=false`. OpenAI billing is separate
+from ChatGPT subscriptions.
 
 ### 2. Generic OpenAI-compatible API
 
@@ -43,11 +122,26 @@ COMPATIBLE_TOKEN_FIELD=max_tokens
 AI_TIMEOUT_SECONDS=110
 ```
 
-The base URL includes the provider's API prefix (often `/v1`), not `/chat/completions`. The application appends that endpoint. Works with compatible hosted gateways or a local compatible server supporting Chat Completions, system/user messages and the configured token-limit parameter. This is not a guarantee of compatibility with every implementation. Leave `COMPATIBLE_API_KEY` blank for a trusted private keyless server. Use `max_completion_tokens` instead of `max_tokens` if the server requires it. Prefer `json_schema`; if the server supports only JSON-object mode set `COMPATIBLE_JSON_MODE=json_object`, or explicitly use `prompt` for a server that only produces JSON through instructions. The latter two do not constrain decoding to the schema upstream; every response is still validated locally and invalid results are rejected, with no silent fallback. API keys require HTTPS. HTTP is for a trusted private network only. Do not expose a keyless server to the Internet.
+Works with any hosted gateway or local server supporting Chat Completions, system/user messages and the
+configured token-limit parameter. The base URL includes the provider's path prefix (often `/v1`); the
+application appends `/chat/completions`. Leave `COMPATIBLE_API_KEY` blank for a trusted private
+keyless server. Use `max_completion_tokens` instead of `max_tokens` if the server requires it.
 
-Responses are streamed by default (`AI_STREAM=1`), with the content accumulated and validated exactly as a non-streamed response. With streaming, `AI_TIMEOUT_SECONDS` is an inactivity timeout (maximum silence between chunks), so a slow local model does not trip the timeout while it is still producing output; a stalled connection is still caught after that interval. Set `AI_STREAM=0` to send a single non-streaming request governed by one total deadline, for a gateway that does not support streamed Chat Completions.
+Prefer `json_schema`; set `COMPATIBLE_JSON_MODE=json_object` for servers that support only JSON-object
+mode, or `prompt` for servers that produce JSON only through instructions. The latter two do not
+constrain decoding upstream — all responses are validated locally and invalid results are rejected with
+no silent fallback.
 
-**Speculative decoding and quoted characters.** Some self-hosted servers (e.g. llama.cpp with `--spec-*` / draft-model speculative decoding) can split a multi-byte character — an em dash, curly quote, accented letter — across draft tokens and emit a Unicode replacement character (`�`) in its place. This is a model-server artifact, not a client decoding issue, and it has a quality-critical consequence: primary-text evidence is accepted only when the quoted anchor appears **verbatim** in the retrieved passage, so a mangled character inside a quoted span will cause an otherwise-valid assessment to be rejected (the user can retry, and decoding is nondeterministic so a retry often succeeds). If your sources contain such characters — the classical translations in the default corpus do — disable speculative decoding on the model server so quoted characters stay exact. Reasoning models are also verbose: the app allows AI-generated Socratic questions up to 800 characters, but lowering the model's reasoning effort keeps questions concise and assessments much faster.
+Responses are streamed by default (`AI_STREAM=1`). With streaming, `AI_TIMEOUT_SECONDS` is an
+inactivity timeout (maximum silence between chunks) rather than a total deadline. Set `AI_STREAM=0`
+for a single non-streaming request if the gateway does not support streamed Chat Completions.
+
+**Note on speculative decoding.** Some self-hosted servers (e.g. llama.cpp with draft-model speculative
+decoding) can emit a Unicode replacement character (`�`) in place of a multi-byte character split
+across tokens. Because quote anchors must appear verbatim in retrieved text, a mangled character inside
+a quoted span will cause an otherwise-valid assessment to be rejected. If your corpus contains em
+dashes, curly quotes or accented letters (the default classical translations do), disable speculative
+decoding on the model server.
 
 ### 3. Native Ollama (self-hosted)
 
@@ -60,53 +154,134 @@ OLLAMA_NUM_CTX=65536
 AI_TIMEOUT_SECONDS=600
 ```
 
-Install and run Ollama on a machine with sufficient RAM/VRAM, pull a suitable model with `ollama pull YOUR_MODEL_TAG`, and confirm that it supports native JSON Schema structured output. Use `ollama list` to confirm the exact tag. Use a locally executed model, not an Ollama cloud model. The adapter sends a request to `/api/chat`, with the schema in `format`, context length and output budget in `options`, and reads `message.content`. By default it streams the response (NDJSON) so a slow local model does not trip `AI_TIMEOUT_SECONDS`, which with streaming is an inactivity timeout (silence between chunks), not a total deadline; set `AI_STREAM=0` for a single non-streaming request. No OpenAI account or key is required. With Docker Compose, `host.docker.internal` maps to the host gateway. On Linux the Ollama listener must be reachable from the Docker network; bind to a private reachable interface and firewall access to trusted clients only. If Ollama runs in a separate container on the same private Docker network, use its service hostname instead. When running `python server.py` directly on the same machine as Ollama, use `http://127.0.0.1:11434`. Do not publish port 11434 publicly. Optional bearer authentication for a reverse proxy requires HTTPS. `OLLAMA_NUM_CTX=65536` is a requested context size, not guaranteed model capability; tune for hardware and model, and verify that long review prompts are not truncated. Smaller models may fail to follow instructions or produce reliable philosophical analysis even if JSON is valid. Ollama is an external service and is not installed by the app's Compose file.
+Install and run [Ollama](https://ollama.com) on a machine with sufficient RAM/VRAM, pull a model with
+`ollama pull YOUR_MODEL_TAG`, and confirm it supports native JSON Schema structured output. Use
+`ollama list` to confirm the exact tag. No OpenAI account or key is required.
 
-### Switching and verifying
-
-1. Update `.env` for the chosen backend. The other backend credentials are ignored.
-2. Run `docker compose run --rm --no-deps app python -m unittest -v test_workflow test_production test_providers test_static test_logging`.
-3. Run `docker compose run --rm --no-deps app python smoke_live.py` and inspect the assessment against its sources. Check a guided case as well as an independent case in the browser, including both assessment calls and the citation checks. Run the evaluation harness for the actual chosen model (see below). Repeat these checks when changing model, endpoint or provider.
-4. Run `docker compose up -d --force-recreate app` to apply the environment. Confirm About shows the intended backend and model. Monitor errors, latency and resource usage. The configurable AI timeout is 10–600 seconds per call; the supplied proxy and worker limits allow for the two-call assessment. Slow models may need a more capable host. No provider is selected on a per-visitor basis.
-
-For direct local development, copy `.env.example` to `.env` and fill in the chosen backend. `server.py` loads `.env` automatically on startup. Docker Compose also loads it via `env_file`.
+With Docker Compose, `host.docker.internal` resolves to the host gateway. On Linux the Ollama listener
+must be reachable from the Docker network; bind to a private interface and firewall to trusted clients
+only. Do not publish port 11434 publicly. `OLLAMA_NUM_CTX=65536` is a requested context size — tune
+for your hardware and verify that long review prompts are not truncated. Smaller models may produce
+valid JSON but unreliable philosophical analysis.
 
 ### Second-model review (optional)
 
-Every assessment is produced by a draft call and then an independent review call. By default both use the primary backend. To reduce shared blind spots you may route the **review** through a *different* model: set `REVIEW_AI_PROVIDER` and the matching `REVIEW_`-prefixed keys in `.env` (same key names as the primary backend, with a `REVIEW_` prefix — e.g. a cloud model reviewing a local draft, or a second local model). The draft is always produced by the primary backend. If a configured reviewer is unreachable at request time, the review automatically degrades to the primary model and logs `review.degraded`, so availability is never tied to the reviewer. Leave `REVIEW_AI_PROVIDER` blank to have the primary model perform the review (the single-model default). The About screen shows whether a separate reviewer is configured.
+Every assessment uses a draft call followed by an independent review call. Both default to the primary
+backend. To route the review through a different model, set `REVIEW_AI_PROVIDER` and the matching
+`REVIEW_`-prefixed keys in `.env` (same names as the primary backend). If the reviewer is unreachable
+at request time it degrades automatically to the primary model and logs `review.degraded`. Leave
+`REVIEW_AI_PROVIDER` blank to use the primary model for both.
 
-### Evaluating a model's fidelity
+### Switching backends
 
-`evaluate.py` runs a set of known cases (from `EVALUATION.md`) through the configured model and checks whether it *classifies* each case as a classical realist should — the status and whether an unjust inversion is identified. Fabrication guards (verbatim source anchors, known principle IDs, graph integrity) are already enforced inside every assessment, so this harness measures judgment, not citation validity. It is **billable** (two model calls per case) and is an operator tool, not part of the unit suite.
+1. Update `.env`. Unused credentials are ignored.
+2. Run the test suite (step 4 above).
+3. Run `smoke_live.py` and inspect the assessment.
+4. `docker compose up -d --force-recreate app` to apply the change.
+5. Confirm the About screen shows the intended backend and model.
 
-```
-docker compose run --rm --no-deps app python evaluate.py        # all cases
-docker compose run --rm --no-deps app python evaluate.py hidden-defect nation-unjust   # a subset
-```
-
-The exit code is 0 only when every case passes, so it can gate a release. A pass measures one model's judgment on known cases; it is not proof of correctness, and competent human review per `EVALUATION.md` still applies. Add or revise cases in `eval_cases.json` as the framework and corpus evolve.
-
-API documentation consulted on 3 December 2026 (no publication date stated on the referenced API pages): [OpenAI Responses API migration guide](https://platform.openai.com/docs/guides/migrate-to-responses), [OpenAI Chat Completions reference](https://platform.openai.com/docs/api-reference/chat/create), [Ollama native chat API](https://docs.ollama.com/api/chat), [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs). These documents establish interface formats, not the tested compatibility or reasoning performance of any particular model.
+---
 
 ## Logging
-The application emits structured JSON logs (one object per line) to stderr, which Docker and gunicorn capture. Set `RIGHT_ORDER_LOG_FILE` to also write a rotating log file (2 MB × 3). Control verbosity with `RIGHT_ORDER_LOG_LEVEL` (`DEBUG`, `INFO` default, `WARNING`, `ERROR`). Each request is tagged with a correlation id that is also returned in the error response body, so an operator can match a user-reported error to its log line.
 
-Logged events are operational only: server start, corpus download/ready, each AI call (stage, provider, model, latency, outcome), assessment status, rate-limit blocks, and request errors. Error-level AI and corpus events carry `actionable`, `suggestion` and `severity_reason` fields for automated triage. **Logs never contain case text, question answers, proposals, justifications, AI prompt inputs, AI response bodies, retrieved passage text, or raw IP addresses.** Client identifiers in logs are the same HMAC-hashed, non-reversible value used for quotas, truncated. `test_logging.py` includes a regression test that drives a full assessment with sentinel strings and asserts none reach the logs.
+Structured JSON logs (one object per line) are emitted to stderr, captured by Docker and gunicorn.
 
-## Operations and launch checks
-- The application has a per-IP and global daily request quota backed by SQLite, server-side API key, bounded inputs, same-origin POST checks, security headers, non-root container, TLS proxy, and no server-side case storage. Rate limits reserve calls before work; rejected requests can consume quota. IPs are HMAC-hashed for quotas. The proxy must be the sole public ingress and overwrite X-Real-IP. Use one deployment instance; the SQLite volume and signing secret must persist. For multiple replicas use a shared quota system. Add host-level DoS protection and monitor availability and spending. These controls are not a security audit. Restrict log access; infrastructure and the AI provider may keep metadata under their policies.
-- The default limits are 150 daily requests/call reservations globally and 15 per IP, configurable. Independent questions also reserve one quota unit to limit abuse. Where applicable, set appropriate provider spending limits, monitor token use, and avoid using the same API key for other workloads. A public service carries recurring hosting and API costs.
-- Source cache is built by `corpus.py`. Refresh with the same compose run command; a failed refresh retains a previous cached section. Source dates are displayed; no silent substitute for missing corpus. Five available sections are required at production startup, and three independent sections at assessment time. Prefer all intended sections available before launch. The operator can add more lawful text URLs to `sources.json`; do not add untrusted or private URLs. Cache is local to the persistent data volume, not included in the ZIP. Existing text passages are not sent to users in bulk. Check edition and rights, source completeness and absence of extraneous content. PDF extraction may omit some text; use an accessible text edition where feasible.
-- Model output is validated against the same strict local schema on all three backends, then checked for source IDs, short exact quote anchors, graph integrity and status consistency. Source anchors verify that wording occurs in retrieved text, not that an inference is sound. Retrieval is lexical and can omit relevant texts; the independent critique is another AI call and can share mistakes. The AI reasons conditionally on user facts rather than verifying current-world claims. No guarantee of truth, safety, complete coverage or independence of the second model. Do not publish private cases; review exported text. Users can challenge the AI and bring the case to Discord; community review is voluntary.
-- Run a real browser test on desktop and mobile, including a full live case with API credentials, a case with no inversion, a case with uncertain facts, source link/anchor inspection, changed circumstances, download, clipboard, and the actual Discord destination. Verify the app remains usable by keyboard and assistive technology; run an accessibility/security review before broad public release. `test_browser.py` provides repeatable automated browser checks: `pip install playwright && playwright install chromium && python -m unittest -v test_browser` in a development environment with normal loopback browser access.
+- Set `RIGHT_ORDER_LOG_FILE` to also write a rotating log file (2 MB × 3).
+- Control verbosity with `RIGHT_ORDER_LOG_LEVEL` (`DEBUG`, `INFO` default, `WARNING`, `ERROR`).
+- Each request carries a correlation ID returned in error responses, so a user-reported error can be
+  matched to its log line.
 
-## Local inspection (not public hosting)
-Python 3.10+. Copy `.env.example` to `.env` and fill in your chosen backend credentials. Then:
+Logged events cover server start, corpus status, each AI call (stage, provider, model, latency,
+outcome), assessment status, rate-limit blocks and request errors. Error-level events include
+`actionable`, `suggestion` and `severity_reason` fields for automated triage.
 
-- **Windows:** double-click `START-WINDOWS.bat`
-- **macOS / Linux:** open a terminal in the project folder and run `bash start.sh`
+**Privacy:** logs never contain case text, question answers, proposals, justifications, AI prompt or
+response content, retrieved passages or raw IP addresses. Client identifiers are HMAC-hashed and
+truncated. A regression test in `test_logging.py` asserts that sentinel strings do not reach the logs.
 
-Both launchers check that Python is installed, install any missing requirements automatically, and start the server. On first run the corpus is downloaded in the background — the browser opens immediately and AI becomes available once indexing finishes (watch the terminal). The worked example and independent reasoning work without credentials. The operator should not distribute API keys.
+---
 
-## Verification record
-45 automated unit/integration tests pass: the original 20, 13 provider tests (including streamed and non-streamed transport), static front-end asset checks (JS parses, CSS classes defined), and logging tests including a privacy regression test that asserts no case text or identifiers reach the logs — all using mocked transport responses, payload checks and schema validation. Python and JavaScript syntax checked. Chromium launched, but navigation to the local application was blocked with ERR_BLOCKED_BY_ADMINISTRATOR; the three browser tests could not execute. Direct network access was blocked by DNS failure, so real source downloads and live calls to any of the three AI backends were not performed. Docker image build, external HTTPS, actual Discord channel and live philosophical results are unverified. The source registry is a curated starting collection, not a fully collected and audited corpus of the entire tradition. Some source URLs were checked through online search, others are configured candidates for the deployment preflight. There is no claim of official Guild certification or exhaustive review. See EVALUATION.md for philosophical evaluation criteria and examples. No account credentials or secrets are in this archive.
+## Operations
+
+- **Rate limits:** 150 daily AI calls globally and 15 per IP by default, configurable via
+  `RIGHT_ORDER_DAILY_AI_REQUESTS` and `RIGHT_ORDER_PER_IP_DAILY`. Limits are backed by SQLite and
+  reserve quota before work begins. Set provider spending limits in addition to these.
+- **Quota storage:** the SQLite database and signing secret must persist across container restarts
+  (use a named volume). For multiple replicas, use a shared quota backend.
+- **Corpus:** built by `corpus.py` and cached in the persistent data volume. Refresh by re-running
+  `corpus.py`; a failed refresh retains the previous cache. Five available sections are required at
+  production startup; three are required at assessment time.
+- **Security:** same-origin POST checks, security headers, non-root container user, TLS proxy. The
+  Caddy proxy must be the sole public ingress and must overwrite `X-Real-IP`. Add host-level DoS
+  protection. These controls are not a substitute for a full security review.
+- **Model output validation:** all responses are validated against a strict local schema, then checked
+  for real source IDs, verbatim 3–12 word quote anchors in retrieved text, graph integrity and status
+  consistency. Source anchors confirm wording appears in retrieved text, not that an inference is sound.
+
+---
+
+## Testing
+
+```bash
+# Full suite (mocked AI transport — no API calls, no cost)
+python -m unittest -v test_workflow test_production test_providers test_static test_logging
+
+# Browser tests (requires Playwright and a running local server)
+pip install playwright && playwright install chromium
+python -m unittest -v test_browser
+
+# Live smoke test (two billable model calls)
+python smoke_live.py
+```
+
+45 automated tests cover server logic, WSGI/rate limiting, all three AI transports (streamed and
+non-streamed), static asset integrity, and a privacy regression that asserts no case text reaches
+the logs.
+
+---
+
+## Evaluation
+
+`evaluate.py` runs known cases through the configured model and checks whether it classifies each one
+as a classical realist should — the status and whether an unjust inversion is identified. This measures
+judgment, not citation validity (fabrication guards are enforced inside every assessment).
+
+```bash
+docker compose run --rm --no-deps app python evaluate.py               # all cases
+docker compose run --rm --no-deps app python evaluate.py hidden-defect # a subset
+```
+
+This is billable (two model calls per case). Exit code 0 means every case passed. See `EVALUATION.md`
+for the cases, expected reasoning features and scoring criteria for human review. A passing score
+measures one model's judgment on known cases; it is not a guarantee of correctness.
+
+---
+
+## Philosophy and limitations
+
+- The tool applies the Realist Guild's editorial classical realist framework. It is not a universally
+  agreed philosophical canon, an officially approved curriculum or a claim of unanimous historical
+  agreement.
+- Assessment output is conditional on user-supplied facts. The AI does not verify claims independently.
+  Source anchors confirm that quoted wording appears in retrieved text — not that an inference is
+  philosophically sound.
+- Retrieval is lexical and may omit relevant texts. The independent review is a second AI call and can
+  share the same blind spots.
+- The tool is a Socratic study aid. It has no virtue, no conscience and no authority to command a
+  person's moral judgment.
+- Community agreement does not establish truth. Users are encouraged to bring cases to the Guild's
+  Discord for voluntary human discussion and correction.
+- In urgent safety, medical, legal or crisis cases the application provides general educational context
+  and directs users to qualified assistance.
+
+---
+
+## Acknowledgements
+
+Primary texts retrieved from [New Advent](https://www.newadvent.org),
+[Internet Classics Archive](https://classics.mit.edu),
+[Project Gutenberg](https://www.gutenberg.org),
+[CCEL](https://ccel.org),
+[Early Modern Texts](https://earlymoderntexts.com) and the
+[Vatican website](https://www.vatican.va). The modernized Reid edition is by Jonathan Bennett and is
+explicitly identified in the application. No full text is redistributed by this repository.
