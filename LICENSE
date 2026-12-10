@@ -1,31 +1,154 @@
+# Right Order — Source-Available Licence
+
 Copyright (c) 2026 Realist Guild. All rights reserved.
 
-Permission is granted to download, install and run this software for personal
-and educational use, subject to the following conditions:
+Permission is granted, free of charge, to download, inspect, install, configure
+and run this software for personal, non-commercial and educational use, including
+testing, research, teaching and philosophical discussion, subject to the following
+conditions:
 
-1. You may not modify, adapt or create derivative works based on this software
-   or any part of it.
+---
 
-2. You may not fork, sublicense, sell, distribute or otherwise transfer this
-   software or any modified version of it to any third party.
+## 1. Modification and derivative works
 
-3. You may not remove or alter this licence notice, copyright statement or any
-   other attribution included in the software.
+You may not modify, adapt, translate or create derivative works based on this
+software or any part of it without the prior written permission of the Realist
+Guild, except for configuration changes strictly necessary for its permitted
+operation (such as populating environment variables) or activities expressly
+permitted by applicable law.
 
-4. You are solely responsible for any costs, charges or financial losses
-   incurred by running this software, including but not limited to AI API
-   token usage, hosting fees, bandwidth charges and any other third-party
-   service costs. The Realist Guild accepts no responsibility for unexpected
-   or excessive charges arising from your deployment or use of this software.
-   You are strongly advised to set spending limits with any AI provider before
-   deploying the application.
+## 2. Protection of the philosophical framework
 
-5. Bug reports, questions and feedback are welcome via the project's issue
-   tracker at https://github.com/Pyurah/right-order/issues
+The restrictions on modification in clause 1 extend to all original materials
+owned by the Realist Guild that are included in this software, including the
+philosophical framework, reasoning instructions, system prompts, knowledge base,
+assessment criteria, validation rules and other components governing the
+interpretation and application of classical realism and the hierarchy of goods.
+Editing configuration values does not permit editing these materials.
+
+## 3. Distribution and commercial use
+
+You may not sublicense, sell, commercially exploit, redistribute, publicly deploy
+for third-party use or otherwise transfer this software or any modified version
+of it to any third party without the prior written permission of the Realist
+Guild, except as expressly permitted by applicable law or GitHub's applicable
+Terms of Service.
+
+Where GitHub's Terms of Service permit repository forking, that permission is
+limited to what those terms grant and does not confer any right to modify,
+redistribute, publicly deploy or commercially exploit the software beyond what
+this licence expressly permits.
+
+## 4. Copyright and attribution
+
+You may not remove, conceal or alter this licence notice, copyright statement,
+authorship information, source references or any other attribution included in
+the software.
+
+## 5. Branding, affiliation and endorsement
+
+No permission is granted to use the Right Order or Realist Guild names, logos,
+branding or other distinctive identifiers in connection with unauthorised
+software, derivative works, products or services.
+
+You may not falsely represent any modified software, philosophical framework,
+assessment, output or service as an official release of Right Order or as
+approved, authorised, affiliated with or endorsed by the Realist Guild.
+
+Accurate attribution, legitimate commentary, criticism and references to the
+original project are permitted.
+
+## 6. Official releases
+
+Only versions expressly authorised by the Realist Guild and distributed through
+its designated official channels constitute official releases of Right Order.
+
+The official project repository is:
+https://github.com/Pyurah/right-order
+
+## 7. Sharing and discussion of results
+
+You are permitted to share, publish and discuss your own assessments and results
+generated through authorised use of Right Order, subject to applicable privacy,
+copyright and third-party rights.
+
+You may not misrepresent these results as authoritative philosophical judgments
+or official statements issued or endorsed by the Realist Guild.
+
+## 8. Financial responsibility
+
+You are solely responsible for any costs, charges or financial losses incurred
+by running this software, including but not limited to AI API token usage,
+hosting fees, bandwidth charges, computing resources and any other third-party
+service costs.
+
+To the maximum extent permitted by applicable law, the Realist Guild accepts no
+responsibility for unexpected or excessive charges arising from your deployment,
+configuration or use of this software.
+
+You are strongly advised to set spending limits with any AI provider before
+deploying the application and to monitor your usage and expenditure regularly.
+
+## 9. Feedback and contributions
+
+Bug reports, questions, philosophical observations and feedback are welcome via
+the project's issue tracker:
+https://github.com/Pyurah/right-order/issues
+
+Proposed code contributions and other copyrightable materials may be incorporated
+into official releases subject to separately agreed contribution terms. Submission
+of feedback does not grant permission to modify or redistribute the software
+beyond the rights expressly granted under this licence.
+
+For enquiries about permissions not covered by this licence, contact the Realist
+Guild via the issue tracker above.
+
+## 10. Third-party materials and dependencies
+
+Third-party software, libraries, dependencies, philosophical texts and other
+materials incorporated into or used by the software remain subject to their
+respective licences and applicable legal rights. Nothing in this licence restricts
+rights independently granted under those licences or applicable law.
+
+## 11. Educational purpose
+
+Right Order is an experimental educational application intended to assist users
+in developing and exercising their own philosophical reasoning. Its outputs may
+contain errors and do not constitute authoritative moral judgments, professional
+advice or official philosophical declarations of the Realist Guild. Users remain
+responsible for their own judgments, decisions and actions.
+
+## 12. Governing law
+
+This licence shall be governed by and construed in accordance with the laws of
+the jurisdiction in which the Realist Guild is established, without regard to
+conflict of law principles, to the extent permitted by applicable law.
+
+## 13. Reservation of rights
+
+All rights not expressly granted under this licence are reserved by the Realist
+Guild, subject to applicable law and rights independently granted under applicable
+distribution platform terms.
+
+## 14. Severability
+
+If any provision of this licence is determined to be invalid or unenforceable,
+the remaining provisions shall continue in full effect to the extent permitted by
+applicable law.
+
+---
+
+## Disclaimer of warranty and limitation of liability
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, ACCURACY, RELIABILITY, SECURITY AND NON-INFRINGEMENT.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, COSTS,
+FINANCIAL LOSSES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE, ITS OUTPUTS,
+ITS DEPLOYMENT OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+NOTHING IN THIS LICENCE EXCLUDES OR LIMITS LIABILITY WHERE SUCH EXCLUSION OR
+LIMITATION IS PROHIBITED BY APPLICABLE LAW.
