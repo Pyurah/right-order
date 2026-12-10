@@ -285,3 +285,9 @@ Primary texts retrieved from [New Advent](https://www.newadvent.org),
 [Early Modern Texts](https://earlymoderntexts.com) and the
 [Vatican website](https://www.vatican.va). The modernized Reid edition is by Jonathan Bennett and is
 explicitly identified in the application. No full text is redistributed by this repository.
+
+---
+
+## Licence
+
+Copyright (c) 2026 Realist Guild. Source is published for transparency. You may download and run this software; you may not modify, fork or redistribute it. See [LICENSE](LICENSE) for full terms. Bug reports are welcome via the [issue tracker](https://github.com/Pyurah/right-order/issues).
