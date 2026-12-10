@@ -12,7 +12,15 @@ and educational use, subject to the following conditions:
 3. You may not remove or alter this licence notice, copyright statement or any
    other attribution included in the software.
 
-4. Bug reports, questions and feedback are welcome via the project's issue
+4. You are solely responsible for any costs, charges or financial losses
+   incurred by running this software, including but not limited to AI API
+   token usage, hosting fees, bandwidth charges and any other third-party
+   service costs. The Realist Guild accepts no responsibility for unexpected
+   or excessive charges arising from your deployment or use of this software.
+   You are strongly advised to set spending limits with any AI provider before
+   deploying the application.
+
+5. Bug reports, questions and feedback are welcome via the project's issue
    tracker at https://github.com/Pyurah/right-order/issues
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
