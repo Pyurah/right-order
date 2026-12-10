@@ -18,6 +18,11 @@
 - **README:** added a prominent "Important — read before installing" liability notice above the
   installation instructions, ZIP-download setup instructions (Code → Download ZIP → extract) as an
   alternative to cloning, and the permanent Realist Guild Discord invitation.
+- **Browser tests:** brought `test_browser.py` back in sync with the current UI (home heading and
+  worked-example button label had drifted since v1.7), pre-set the acknowledgement in `localStorage`
+  via a Playwright init script so the flows run past the new gate, and added `test_acknowledgement_gate`
+  covering the disabled-until-checked button, the hidden navigation, the licence/notice links and the
+  stored acknowledgement.
 
 ## [1.11.1] - 2026-12-08
 
